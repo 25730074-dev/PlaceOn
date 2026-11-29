@@ -5,7 +5,7 @@ const syncForm = f => f.querySelectorAll('[data-in]').forEach(i => setPath(i.dat
 document.addEventListener('input', e => {
   const p = e.target.dataset.in; if (!p) return;
   const k = p.split('.'); setPath(p, e.target.value);
-  if (k[0] === 'signup') { if (S.signup.state !== 'busy') S.signup.state = 'idle'; paintSignup(); }
+  if (k[0] === 'signup') { if (S.signup.state !== 'busy') S.signup.state = 'idle'; if (k[1] === 'nick') checkNick(); paintSignup(); }
 });
 const FORM = {
   async login() {
@@ -30,17 +30,21 @@ const FORM = {
     const miss = signupMissing(g);
     if (miss.length) { const n = $('[data-err=fail]'); if (n) n.textContent = '! 남은 항목: ' + miss.join(' · '); flash('남은 항목: ' + miss.join(' · ')); return; }
     g.state = 'busy'; g.msg = ''; paintSignup();
-    let r; try { r = await DB.signup(g.nick, g.pw); } catch (e) { r = { err: 'server', msg: e.message }; }
+    const timeout = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000));   // 서버가 응답하지 않아도 '만드는 중…'에 멈추지 않게
+    let r; try { r = await Promise.race([DB.signup(g.nick, g.pw), timeout]); } catch (e) { r = e.message === 'timeout' ? { err: 'timeout' } : { err: 'server', msg: e.message }; }
     if (r.err) {
       g.state = 'fail';
+      if (r.err === 'dup') g.chk = { nick: g.nick, status: 'dup' };               // 닉네임 칸 안내도 '이미 사용 중'으로
       g.msg = { dup: '이미 사용 중인 닉네임이에요. 다른 닉네임으로 시도해 주세요.',
         storage: '브라우저 저장소에 저장하지 못했어요. 시크릿 모드나 저장 공간을 확인해 주세요.',
+        timeout: '서버가 20초 동안 응답하지 않았어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
+        db: `서버 DB 설정 때문에 계정을 만들지 못했어요. Supabase SQL Editor에서 supabase/setup.sql 을 다시 실행해 주세요.${r.msg ? ` (${r.msg})` : ''}`,
         confirm: '서버 설정에서 이메일 확인(Confirm email)을 꺼야 가입할 수 있어요. (supabase/README.md 참고)',
         provider: '서버 설정에서 Email 로그인 방식(Enable Email provider)을 켜야 가입할 수 있어요. (supabase/README.md 참고)' }[r.err]
         || `서버에 계정을 만들지 못했어요. 잠시 후 다시 시도해 주세요.${r.msg ? ` (${r.msg})` : ''}`;
       paintSignup(); return;
     }
-    Object.assign(S.signup, { nick: '', pw: '', pw2: '', terms: false, priv: false, state: 'idle', msg: '' });
+    Object.assign(S.signup, { nick: '', pw: '', pw2: '', terms: false, priv: false, state: 'idle', msg: '', chk: null });
     S.after = null; S.pending = null;                                              // 가입으로 왔으면 로그인 대기 상태는 버림
     loginAs(r.acct); nav('17'); flash('계정을 만들었어요. 취향 설문을 시작해요.');           // 가입 직후 자동 로그인 → 취향 설문
   },
@@ -55,7 +59,7 @@ document.addEventListener('keydown', e => {                             // Enter
   const f = e.target.closest('form[data-form]'); if (!f) return;
   e.preventDefault(); syncForm(f); FORM[f.dataset.form]?.();
 });
-document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('form[data-form]'); if (f) { syncForm(f); if (S.screen === '03') paintSignup(); } });
+document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('form[data-form]'); if (f) { syncForm(f); if (S.screen === '03') { checkNick(); paintSignup(); } } });   // 자동완성으로 채워진 닉네임도 확인
 
 (async () => {                              // (LOCAL) 시연 계정 준비 → 같은 탭에서 로그인 중이었다면 복원 → 첫 렌더
   init(); applyTheme(0);

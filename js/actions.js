@@ -4,7 +4,7 @@ function paintSignup() {
   const g = S.signup, m = !!g.pw && g.pw === g.pw2;
   const hint = (k, h) => { const n = $(`[data-hint=${k}]`); if (n) n.textContent = hintText(h); };
   const set = (k, v) => { const n = $(`[data-err=${k}]`); if (n) n.textContent = v ? '! ' + v : ''; };
-  hint('nick', nickHint(g.nick)); hint('pw', pwHint(g.pw));
+  hint('nick', nickStatus(g)); hint('pw', pwHint(g.pw));
   set('pw2', g.pw2 && !m ? '비밀번호가 일치하지 않아요.' : '');
   set('fail', g.state === 'fail' ? (g.msg || '계정을 만들지 못했어요. 입력과 동의는 그대로 유지돼요. 다시 시도해 주세요.') : '');
   const b = $('#sbtn');
@@ -12,6 +12,21 @@ function paintSignup() {
   const miss = signupMissing(g);
   $('[data-hint=need]').textContent = miss.length ? '남은 항목: ' + miss.join(' · ') : '✓ 모든 항목을 확인했어요';
   b.disabled = g.state === 'busy'; b.classList.toggle('off', miss.length > 0 && g.state !== 'fail');
+}
+
+let nickTimer = 0;
+function checkNick() {                       // 닉네임 입력을 멈추고 0.4초 뒤 중복 확인 (형식이 맞을 때만, 같은 닉네임은 다시 묻지 않음)
+  const g = S.signup, nick = g.nick;
+  if (g.chk?.nick === nick) return;
+  clearTimeout(nickTimer);
+  if (!nickHint(nick).ok) { g.chk = null; return; }
+  g.chk = { nick, status: 'checking' };
+  nickTimer = setTimeout(async () => {
+    let status; try { status = await DB.nickTaken(nick) ? 'dup' : 'ok'; } catch { status = 'error'; }
+    if (S.signup.nick !== nick) return;      // 그 사이 닉네임이 바뀌었으면 버림
+    S.signup.chk = { nick, status };
+    if (S.screen === '03') paintSignup();
+  }, 400);
 }
 
 /* ───────── 액션 ───────── */

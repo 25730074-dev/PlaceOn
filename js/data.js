@@ -1,11 +1,27 @@
 /* js/data.js — 공통 헬퍼 · 장소 데이터 정규화 · 추천/검색 로직 */
 const D = window.APP_CONFIG;                 // data/config.json (boot.js가 먼저 불러옴)
 const $ = s => document.querySelector(s);
-const nickHint = v => {                      // 충족하지 못한 조건만 한 줄로
+/* 운영자로 오해될 수 있는 닉네임 (대소문자 무시). 바꾸면 supabase/setup.sql 의 nick_allowed() 도 같이 바꾸세요 */
+const RESERVED = {
+  contains: ['admin', '관리자', '운영자', '운영팀', 'placeon', '플레이스온'],                 // 포함만 해도 금지 (예: admin1, 나는관리자)
+  exact: ['root', 'system', 'master', 'staff', 'official', 'operator', 'manager', 'support', 'help', 'test', 'null', 'undefined', '공식', '고객센터']
+};
+const isReserved = v => { const k = v.trim().toLowerCase(); return RESERVED.exact.includes(k) || RESERVED.contains.some(w => k.includes(w)); };
+const nickHint = v => {                      // 형식 검사: 충족하지 못한 조건만 한 줄로 (중복 여부는 nickStatus)
   const n = [...v].length, bad = [...v].filter(c => !/[가-힣A-Za-z0-9]/.test(c)).length, miss = [];
   if (n < 2 || n > 12) miss.push('2~12자');
   if (n === 0 || bad > 0) miss.push('한글·영문·숫자만');
-  return miss.length ? { ok: false, text: miss.join(', ') } : { ok: true, text: '사용 가능한 닉네임이에요' };
+  if (miss.length) return { ok: false, text: miss.join(', ') };
+  if (isReserved(v)) return { ok: false, text: '운영자로 오해될 수 있는 닉네임은 사용할 수 없어요' };
+  return { ok: true, text: '사용 가능한 닉네임이에요' };
+};
+const nickStatus = g => {                    // 가입 화면용: 형식 + 실시간 중복 확인 결과 (g.chk = { nick, status })
+  const h = nickHint(g.nick); if (!h.ok) return h;
+  const st = g.chk?.nick === g.nick ? g.chk.status : 'checking';
+  return st === 'dup' ? { ok: false, text: '이미 사용 중인 닉네임이에요' }
+    : st === 'ok' ? h
+    : st === 'error' ? { ok: true, wait: true, text: '형식은 맞아요 · 중복 여부는 가입할 때 확인해요' }
+    : { ok: true, wait: true, text: '중복 확인 중…' };
 };
 const pwHint = v => {
   const miss = [], inc = [];
@@ -17,8 +33,8 @@ const pwHint = v => {
   if (/\s/.test(v)) miss.push('공백 제외');
   return miss.length ? { ok: false, text: miss.join(', ') } : { ok: true, text: '사용 가능한 비밀번호예요' };
 };
-const hintText = h => (h.ok ? '✓ ' : '') + h.text;
-const signupMissing = g => [!nickHint(g.nick).ok && '닉네임', !pwHint(g.pw).ok && '비밀번호', !(g.pw && g.pw === g.pw2) && '비밀번호 확인', !(g.terms && g.priv) && '약관 동의'].filter(Boolean);
+const hintText = h => (h.ok && !h.wait ? '✓ ' : '') + h.text;
+const signupMissing = g => [!nickStatus(g).ok && '닉네임', !pwHint(g.pw).ok && '비밀번호', !(g.pw && g.pw === g.pw2) && '비밀번호 확인', !(g.terms && g.priv) && '약관 동의'].filter(Boolean);
 const toggle = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
 const countBy = (arr, f) => { const m = new Map(); arr.forEach(x => m.set(f(x), (m.get(f(x)) || 0) + 1)); return m; };
 const byCount = m => [...m.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
@@ -58,7 +74,7 @@ function init() {
     shown: { search: 1 },
     placeId: null, from: '04', termsFrom: '03',
     login: { pw: '', show: false, busy: false, err: {} },
-    signup: { nick: '', pw: '', pw2: '', terms: false, priv: false, state: 'idle', msg: '' },
+    signup: { nick: '', pw: '', pw2: '', terms: false, priv: false, state: 'idle', msg: '', chk: null },   // chk: 닉네임 중복 확인 결과
     uinfo: newUinfo(), del: newDel()
   };
 }

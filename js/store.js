@@ -106,8 +106,11 @@ function SUPABASE(url, anonKey) {
       if (e1) return { err: 'server', msg: e1.message };
       if (taken) return { err: 'dup' };
       const { data, error } = await sb.auth.signUp({ email: newEmail(), password: pw, options: { data: { nick } } });
-      if (error) return /database error/i.test(error.message) ? { err: 'dup' }                 // 동시에 같은 닉네임으로 가입하면 DB 제약에서 막힘
-        : /disabled/i.test(error.message) ? { err: 'provider' }                                 // Supabase 의 Email 로그인 방식이 꺼져 있음
+      if (error && /database error/i.test(error.message)) {                                   // DB 단계 실패: 동시에 같은 닉네임으로 가입했거나, 서버 설정(setup.sql) 문제
+        const { data: t } = await sb.rpc('nick_taken', { p_nick: nick });
+        return t ? { err: 'dup' } : { err: 'db', msg: error.message };
+      }
+      if (error) return /disabled/i.test(error.message) ? { err: 'provider' }                                 // Supabase 의 Email 로그인 방식이 꺼져 있음
         : { err: 'server', msg: error.message };
       if (!data.session) return { err: 'confirm' };                                                                      // Supabase 의 이메일 확인이 켜져 있음
       const acct = await load(); return acct ? { acct } : { err: 'server', msg: '프로필을 불러오지 못했어요.' };
