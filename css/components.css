@@ -48,7 +48,7 @@ button:disabled{border-style:dashed;cursor:not-allowed}
 .bt>.ckb{flex:1;white-space:normal}
 .kv{display:grid;grid-template-columns:64px 1fr;gap:12px 20px}
 .kv>span{min-width:0;overflow-wrap:anywhere;word-break:keep-all}
-.msg{position:absolute;left:16px;right:16px;bottom:84px;border:0;border-radius:var(--r-pill);box-shadow:var(--sh2);text-align:center;background:var(--theme);color:var(--on-theme);padding:10px 16px;z-index:9}
+.msg{pointer-events:none;animation:msgin .2s ease;position:absolute;left:16px;right:16px;bottom:84px;border:0;border-radius:var(--r-pill);box-shadow:var(--sh2);text-align:center;background:var(--theme);color:var(--on-theme);padding:10px 16px;z-index:9}
 
 /* 설정 · 추천 설명 · 스위치 · 테마 */
 .b .ic{width:18px;height:18px;vertical-align:-4px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -91,3 +91,4 @@ button:disabled{border-style:dashed;cursor:not-allowed}
 .tip button{border:0;border-radius:0;background:transparent;color:inherit;min-height:36px;font-size:14px;font-weight:700}
 .tipgo{padding:6px 4px 6px 14px;text-align:left}
 .tipx{width:40px;padding:0;font-size:20px;line-height:1}
+@keyframes msgin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
