@@ -49,6 +49,7 @@ const STORES = window.APP_STORES.map(r => ({
   category: r['카테고리'] || '미분류',
   type: r['업태명'] || '',
   floors: FLOOR[r['업소위치']] || [],
+  pos: r['위도'] && r['경도'] ? [r['위도'], r['경도']] : null,      // 좌표 (stores.json 에 있으면 지오코딩 없이 바로 핀 표시)
   ...(t => ({ tags: t['태그'] || {}, price: t['가격대'] || 0, peak: t['혼잡 시간'] || '' }))(window.APP_TAGS[r['업소명']] || {})   // data/place_tags.json (샘플 태그)
 }));
 const BY = Object.fromEntries(STORES.map(s => [s.id, s]));
@@ -80,12 +81,12 @@ function init() {
 }
 
 /* ───────── 추천·검색 로직 (취향 점수·추천 설명은 reco.js) ───────── */
-function recommend(n = NEAR_N) {           // 홈: 상위 n곳 (필터 선택 시 해당 카테고리 안에서, 로그인하면 검색 반경 안에서)
-  const R = S.user ? S.prefs.radius : 0;
+function recommend(n = NEAR_N) {           // 홈: 지도 화면 중심 기준 상위 n곳 (필터 선택 시 해당 카테고리 안에서, 로그인하면 검색 반경 안에서)
+  const R = S.user ? S.prefs.radius : 0, c = center();
   const near = STORES.filter(p => pinPos(p) && (!S.nearCat || p.category === S.nearCat))
-    .map(p => ({ p, d: dist(ME, pinPos(p)) })).filter(o => !R || o.d <= R);
+    .map(p => ({ p, d: dist(c, pinPos(p)) })).filter(o => !R || o.d <= R);
   if (!personal()) return near.sort((a, b) => a.d - b.d || a.p.id - b.p.id).slice(0, n).map(o => o.p);   // 비로그인·취향 동의 안 함: 가까운 순
-  const scored = near.map(o => ({ ...o, s: scoreOf(o.p) - (S.saved.has(o.p.id) ? RC.savedPenalty : 0) }))     // 이미 저장한 곳은 조금 아래로
+  const scored = near.map(o => ({ ...o, s: scoreOf(o.p, c) - (S.saved.has(o.p.id) ? RC.savedPenalty : 0) }))     // 이미 저장한 곳은 조금 아래로
     .sort((a, b) => b.s - a.s || a.d - b.d);
   return diversify(scored, n).map(o => o.p);                                                             // 취향·거리 맞춤순 + 카테고리 섞기
 }

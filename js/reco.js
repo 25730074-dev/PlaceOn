@@ -26,7 +26,7 @@ function tasteScore(p, pr = S.prefs) {       // 설문 취향: 카테고리 · �
   const w = parts.reduce((n, x) => n + x[1], 0);
   return w ? parts.reduce((n, x) => n + x[1] * x[2], 0) / w : 0;
 }
-const distScore = p => Math.max(0, 1 - meDist(p) / (S.user ? S.prefs.radius : 1000));   // 가까울수록 1, 검색 반경 끝에서 0
+const distScore = (p, c = ME) => { const q = pinPos(p); return q ? Math.max(0, 1 - dist(c, q) / (S.user ? S.prefs.radius : 1000)) : 0; };   // 기준점(c)에 가까울수록 1, 검색 반경 끝에서 0
 let PROF = { key: null };
 function behaviorProfile() {                 // 저장(1점)·최근 본 장소(0.3점, 오래될수록 감소)를 카테고리·태그별로 합산
   const key = [...S.saved].join() + '|' + S.history.map(h => h.id + ':' + h.at).join();
@@ -45,8 +45,8 @@ function behaviorScore(p) {                  // 내가 저장·조회한 장소�
   return (cat + tag) / 2;
 }
 const riskPenalty = p => Math.min(RC.riskMax, risksOf(p).length * RC.riskEach);
-const scoreOf = p => { if (!personal()) return 0; const w = weights();
-  return w.taste * tasteScore(p) + w.dist * distScore(p) + w.behav * behaviorScore(p) - riskPenalty(p); };
+const scoreOf = (p, c = ME) => { if (!personal()) return 0; const w = weights();   // c: 거리 기준점 (홈은 지도 화면 중심, 그 외는 내 위치)
+  return w.taste * tasteScore(p) + w.dist * distScore(p, c) + w.behav * behaviorScore(p) - riskPenalty(p); };
 const orderText = () => personal() ? '취향·거리 맞춤순' : '가까운 순';
 function diversify(list, n) {                // 같은 카테고리가 몰리지 않게: 직전 window곳과 카테고리가 같으면 점수를 penalty만큼 깎고 다시 비교
   const { window: k, penalty } = RC.diversity, pool = list.slice(), out = [];
