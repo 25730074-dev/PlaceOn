@@ -18,6 +18,19 @@ create table if not exists public.profiles (
   updated_at  timestamptz not null default now()
 );
 
+-- 1-1) 운영자로 오해될 수 있는 닉네임 금지 (앱 js/data.js 의 RESERVED 와 같은 목록, 대소문자 무시)
+create or replace function public.nick_allowed(p_nick text)
+returns boolean language sql immutable set search_path = '' as $$
+  select not (
+    lower(btrim(p_nick)) = any (array['root','system','master','staff','official','operator','manager','support','help','test','null','undefined','공식','고객센터'])
+    or lower(btrim(p_nick)) ~ '(admin|관리자|운영자|운영팀|placeon|플레이스온)'
+  );
+$$;
+grant execute on function public.nick_allowed(text) to anon, authenticated;
+-- 이미 가입된 닉네임은 그대로 두고(not valid), 새 가입과 닉네임 변경부터 적용
+alter table public.profiles drop constraint if exists profiles_nick_not_reserved;
+alter table public.profiles add constraint profiles_nick_not_reserved check (public.nick_allowed(nick)) not valid;
+
 -- 2) 행 단위 보안: 로그인한 본인 행만 읽고 고칠 수 있음 --------------------------------
 alter table public.profiles enable row level security;
 drop policy if exists "profiles: own select" on public.profiles;
