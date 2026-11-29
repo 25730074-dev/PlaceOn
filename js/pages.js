@@ -30,7 +30,7 @@ const BODY = {
     <form class="stk" data-form="signup" novalidate>
       <p class="h1">나만의 장소 찾기 시작</p><p class="sub">닉네임과 비밀번호로 계정을 만드세요.</p>
       <p class="lbl">닉네임</p><div><input data-in="signup.nick" placeholder="닉네임 입력" autocomplete="off" value="${esc(g.nick)}"></div>
-      <p class="sub" data-hint="nick">${hintText(nickHint(g.nick))}</p>
+      <p class="sub" data-hint="nick">${hintText(nickStatus(g))}</p>
       <p class="lbl">비밀번호</p><div><input data-in="signup.pw" type="password" placeholder="비밀번호 입력" value="${esc(g.pw)}"></div>
       <p class="sub" data-hint="pw">${hintText(pwHint(g.pw))}</p>
       <p class="lbl">비밀번호 확인</p><div><input data-in="signup.pw2" type="password" placeholder="비밀번호 다시 입력" value="${esc(g.pw2)}"></div><p class="err" data-err="pw2"></p>
@@ -46,7 +46,7 @@ const BODY = {
 
   '04': () => `<div class="home">
     <div class="homemap"><div id="kmap" style="width:100%;height:100%"></div></div>
-    <div class="maptop"><span class="pill" id="hloc">${locText()}</span><button type="button" class="b sm" id="hfbtn" data-a="hfopen"></button><div class="dash" id="hstat"></div></div>
+    <div class="maptop"><span class="pill" id="hloc">${locText()}</span><button type="button" class="b sm" id="hfbtn" data-a="hfopen"></button><div class="dash" id="hstat"></div>${surveyTip()}</div>
     <div class="ctrl"><button type="button" data-a="zin" aria-label="확대">+</button><button type="button" data-a="zout" aria-label="축소">−</button><button type="button" data-a="zme" aria-label="내 위치"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
     <section class="sheet">
       <div class="drag"><div class="grab"><i></i></div>

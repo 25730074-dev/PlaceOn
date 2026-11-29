@@ -19,6 +19,59 @@ const prefsForm = d => `
   <p class="lbl">검색 반경</p><p class="sub">홈의 주변 추천에서 이 거리 안의 장소만 보여줘요.</p>
   <div class="row">${D.radii.map(v => chip(radiusText(v), d.radius === v, 'pradius:' + v)).join('')}</div>`;
 const savePrefs = () => { S.prefs = structuredClone(S.pdraft); S.nearCat = ''; persist(); };
+const prefsEmpty = pr => !pr.cats.length && !Object.keys(pr.tags).length && !pr.prices.length && !pr.dist;
+
+/* ───────── 취향 설문 (가입 직후 · 홈 배너에서 진입): 4단계 질문 · 설정은 data/config.json 의 survey ───────── */
+const SV = D.survey, SV_N = 4;
+function svAvail(cats) {                     // 고른 카테고리의 장소에 실제로 있는 태그만 (hide 값 제외) → { 그룹: [태그] }
+  const hide = SV.hide || {}, have = {};
+  STORES.forEach(p => { if (cats.includes(p.category)) Object.entries(p.tags).forEach(([g, a]) => a.forEach(t => (have[g] ||= new Set()).add(t))); });
+  return Object.fromEntries(Object.entries(D.tagGroups)
+    .map(([g, tags]) => [g, tags.filter(t => have[g]?.has(t) && !(hide[g] || []).includes(t))]).filter(([, a]) => a.length));
+}
+function svGroups(cats, step) {              // 2단계: 카테고리별 그룹 (order 순서) / 4단계: extra 그룹
+  const av = svAvail(cats), want = new Set(step === 2 ? cats.flatMap(c => SV.groups[c] || []) : SV.extra);
+  return (step === 2 ? SV.order : SV.extra).filter(g => want.has(g) && av[g]).map(g => [g, av[g]]);
+}
+function svPrune(d) {                        // 카테고리를 바꾸면 더 이상 물어보지 않는 태그는 초안에서 지움
+  const av = svAvail(d.cats);
+  Object.keys(d.tags).forEach(g => { d.tags[g] = d.tags[g].filter(t => av[g]?.includes(t)); if (!d.tags[g].length) delete d.tags[g]; });
+}
+const svFit = d => STORES.filter(p => tasteScore(p, d) >= SV.fit).length;   // 작성 중인 취향에 잘 맞는 장소 수
+const surveyTip = () => S.user && S.settings.consent.personal && S.settings.surveyTip && prefsEmpty(S.prefs)   // 홈 배너: 취향을 아직 안 알려준 사용자
+  ? `<div class="tip"><button type="button" class="tipgo" data-a="go:17">취향을 알려주면 추천이 정확해져요 →</button><button type="button" class="tipx" data-a="tipoff" aria-label="안내 닫기">×</button></div>` : '';
+const svQ = (t, s) => `<p class="h1">${t}</p><p class="sub">${s}</p>`;
+const svGroup = d => ([g, tags]) => `<p class="lbl">${SV.questions[g] || g}</p>
+  <div class="row">${tags.map(t => chip(t, (d.tags[g] || []).includes(t), `ptag:${g}|${t}`)).join('')}</div>`;
+function surveyBody() {
+  const d = S.pdraft, st = S.survey.step, last = st === SV_N;
+  const prog = `<div class="prog" role="progressbar" aria-valuemin="1" aria-valuemax="${SV_N}" aria-valuenow="${st}">${
+    Array.from({ length: SV_N }, (_, i) => `<i class="${i < st ? 'on' : ''}"></i>`).join('')}</div>
+    <p class="sub">${st} / ${SV_N}${last ? ' · 선택 사항' : ''}</p>`;
+  const groups = st === 2 || last ? svGroups(d.cats, st) : [];
+  const main = st === 1
+    ? svQ('주로 어떤 곳을 찾으세요?', '하나 이상 골라 주세요. 고른 곳에 맞춰 다음 질문이 바뀌어요.') +
+      `<div class="row">${CATS.map(c => chip(c, d.cats.includes(c), 'pcat:' + c)).join('')}</div>`
+    : st === 2
+    ? svQ('어떤 곳이 좋으세요?', '마음에 드는 것만 골라도 돼요. 안 골라도 괜찮아요.') +
+      (groups.length ? groups.map(svGroup(d)).join('') : '<p class="sub">고른 카테고리에는 더 여쭤볼 게 없어요. 다음으로 넘어가 주세요.</p>')
+    : st === 3
+    ? svQ('가격대와 거리는요?', '여러 가격대를 골라도 돼요.') +
+      `<p class="lbl">한 번 갈 때 얼마 정도 쓰세요?</p>
+      <div class="row">${D.prices.map(([v, l, s]) => chip(`${l} · ${s}`, d.prices.includes(v), 'pprice:' + v)).join('')}</div>
+      <p class="lbl">얼마나 걸어갈 수 있으세요?</p>
+      <div class="row">${D.distances.map(([v, l]) => chip(l, d.dist === v, 'pdist:' + v)).join('')}</div>`
+    : svQ('그 밖에 원하는 게 있나요?', '없으면 바로 시작해도 돼요.') +
+      (groups.length ? groups.map(svGroup(d)).join('') : '<p class="sub">고른 카테고리에는 추가로 고를 항목이 없어요.</p>');
+  const n = svFit(d), count = !d.cats.length ? '찾는 곳을 고르면 맞는 장소 수를 알려드려요.'
+    : n ? `지금 취향에 잘 맞는 장소 <b>${n}곳</b>` : '잘 맞는 장소가 없어요. 고른 항목을 조금 줄여 보세요.';
+  const next = last ? btn('저장하고 시작하기', 'psurvey', 'p') : btn('다음', 'svnext', 'p' + (st === 1 && !d.cats.length ? ' off' : ''));
+  return `${prog}
+    ${S.settings.consent.personal ? '' : '<div class="box"><p class="err">취향 정보 이용에 동의하지 않아 추천에는 반영되지 않아요. (설정 > 이용 동의 설정)</p></div>'}
+    ${main}
+    <div class="svfoot"><p class="sub svcount">${count}</p>
+      <div class="svnav ${st > 1 ? '' : 'one'}">${st > 1 ? btn('이전', 'svprev') : ''}${next}</div></div>`;
+}
 const TERMS = [['서비스 이용약관', ['제1조 (목적) 이 약관은 PlaceON이 제공하는 주변 장소 추천 서비스의 이용 조건을 정합니다.',
     '제2조 (서비스) 위치와 취향을 바탕으로 장소를 추천하고, 즐겨찾기와 최근 본 장소를 제공합니다.',
     '제3조 (이용자 의무) 타인의 정보를 도용하거나 서비스 운영을 방해해서는 안 됩니다.',
@@ -36,7 +89,7 @@ Object.assign(BAR, {
   '12': () => `${back}<span class="t">사용자 정보 설정</span>`, '13': () => `${back}<span class="t">테마 설정</span>`,
   '14': () => `${back}<span class="t">이용 약관</span>`, '15': () => `${back}<span class="t">이용 동의 설정</span>`,
   '16': () => `${back}<span class="t">회원 탈퇴</span>`,
-  '17': () => `${logo}<span class="t"></span><button type="button" class="auth" data-a="skip">건너뛰기</button>`
+  '17': () => `<span class="t">취향 설문</span><button type="button" class="auth" data-a="skip">건너뛰기</button>`
 });
 Object.assign(BODY, {
   '08': () => `<p class="h1">취향 설정</p><p class="sub">선택한 취향은 장소 추천 근거와 정렬에 사용돼요.</p>
@@ -76,9 +129,7 @@ Object.assign(BODY, {
     ${fld('비밀번호 확인', 'del.pw', X.pw, 'password', X.err)}
     <button type="button" class="ckb" data-a="delchk"><span class="ck">${X.ok ? '✓' : ''}</span><span>위 내용을 확인했고 탈퇴에 동의합니다</span></button>
     ${btn('회원 탈퇴', 'delete', 'danger')}`; },
-  '17': () => `<p class="h1">취향 설문</p><p class="sub">가입을 환영해요! 취향을 알려주시면 맞춤 추천을 해드려요. 설정 > 취향 설정에서 언제든 바꿀 수 있어요.</p>
-    ${prefsForm(S.pdraft)}
-    ${btn('저장하고 시작하기', 'psurvey', 'p')}${btn('나중에 할게요', 'skip', 'sm')}`
+  '17': surveyBody
 });
 Object.assign(ACT, {
   pcat(a) { S.pdraft.cats = toggle(S.pdraft.cats, a); render(); },
@@ -87,8 +138,15 @@ Object.assign(ACT, {
   pdist(a) { S.pdraft.dist = +a; render(); },
   pradius(a) { S.pdraft.radius = +a; render(); },
   psave() { savePrefs(); flash('취향을 저장했어요.'); render(); },
-  psurvey() { savePrefs(); nav('04'); flash('취향을 저장했어요. 맞춤 추천을 시작해요.'); },
-  skip() { S.pdraft = structuredClone(S.prefs); nav('04'); },          // 설문에서 고르다 만 내용은 버림 (취향 설정에 미저장 초안으로 남지 않게)
+  svnext() {
+    const v = S.survey;
+    if (v.step === 1) { if (!S.pdraft.cats.length) return flash('찾는 곳을 하나 이상 골라 주세요.'); svPrune(S.pdraft); }
+    v.step = Math.min(SV_N, v.step + 1); render(true);
+  },
+  svprev() { S.survey.step = Math.max(1, S.survey.step - 1); render(true); },
+  psurvey() { savePrefs(); S.settings.surveyTip = false; nav('04'); flash('취향을 저장했어요. 맞춤 추천을 시작해요.'); },
+  skip() { nav('04'); flash('설정 > 취향 설정에서 언제든 알려주실 수 있어요.'); },   // 고르다 만 초안은 nav 에서 버림
+  tipoff() { S.settings.surveyTip = false; render(); },                    // 홈의 설문 안내 배너 닫기
   theme(a) { S.settings.theme = +a; applyTheme(+a); persist(); render(); },
   consent(k) {
     const c = S.settings.consent; c[k] = !c[k];
@@ -104,7 +162,7 @@ Object.assign(ACT, {
     if (!h.ok) U.err.nick = h.text;
     else {
       let r; try { r = await DB.rename(U.nick); } catch (e) { r = { err: 'server', msg: e.message }; }
-      if (r.err) U.err.nick = r.err === 'dup' ? '이미 사용 중인 닉네임이에요.' : '서버에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
+      if (r.err) U.err.nick = { dup: '이미 사용 중인 닉네임이에요.', reserved: '사용할 수 없는 닉네임이에요.' }[r.err] || '서버에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
       else { S.userKey = r.key; S.loginNick = U.nick.trim(); U.ok = '닉네임을 변경했어요.'; U.nick = ''; }
     }
     render();

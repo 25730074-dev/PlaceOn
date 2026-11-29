@@ -15,7 +15,7 @@ const SES = {                                // 로그인 상태(LOCAL): 탭을 
 };
 const uKey = nick => nick.trim().toLowerCase();
 const emptyPrefs = () => ({ cats: [], tags: {}, prices: [], dist: 0, radius: 1000 });
-const defaultSettings = () => ({ theme: 0, consent: { location: true, personal: true, marketing: false } });
+const defaultSettings = () => ({ theme: 0, consent: { location: true, personal: true, marketing: false }, surveyTip: true });   // surveyTip: 취향이 비어 있을 때 홈에 설문 안내 배너 표시
 const emptyData = () => ({ saved: [], history: [], prefs: emptyPrefs(), settings: defaultSettings() });
 const snapshot = () => ({ saved: [...S.saved], history: S.history.slice(0, 30), prefs: S.prefs, settings: S.settings });   // 화면 상태 → 저장할 데이터
 const toHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -43,6 +43,7 @@ const LOCAL = (() => {
       if (!LS.set('data:' + key, emptyData()) || !LS.set('accounts', acc)) { LS.del('data:' + key); return { err: 'storage' }; }
       SES.set(key); return { acct: acct(key) };
     },
+    async nickTaken(nick) { return !!accounts()[uKey(nick)]; },
     async login(nick, pw) { const key = uKey(nick); if (!(await check(key, pw))) return null; SES.set(key); return acct(key); },
     async restore() { const k = SES.get(); return k ? acct(k) : null; },
     checkPw: pw => check(S.userKey, pw),
@@ -111,6 +112,7 @@ function SUPABASE(url, anonKey) {
       if (!data.session) return { err: 'confirm' };                                                                      // Supabase 의 이메일 확인이 켜져 있음
       const acct = await load(); return acct ? { acct } : { err: 'server', msg: '프로필을 불러오지 못했어요.' };
     },
+    async nickTaken(nick) { const { data, error } = await sb.rpc('nick_taken', { p_nick: nick }); if (error) throw error; return !!data; },
     async login(nick, pw) {
       const { data: email } = await sb.rpc('login_email', { p_nick: nick });
       return email && await signIn(email, pw) ? load() : null;
@@ -121,7 +123,8 @@ function SUPABASE(url, anonKey) {
     async rename(nick) {
       await push();
       const { error } = await sb.from('profiles').update({ nick, updated_at: new Date().toISOString() }).eq('id', S.userKey);
-      return !error ? { key: S.userKey } : error.code === '23505' ? { err: 'dup' } : { err: 'server', msg: error.message };
+      return !error ? { key: S.userKey } : error.code === '23505' ? { err: 'dup' }
+        : error.code === '23514' ? { err: 'reserved' } : { err: 'server', msg: error.message };   // 23514: 서버의 닉네임 규칙(예약어 등) 위반
     },
     async remove() { clearTimeout(timer); pending = null; const { error } = await sb.rpc('delete_me'); if (error) throw error; await sb.auth.signOut(); },
     save(d) { pending = d; clearTimeout(timer); timer = setTimeout(push, 500); },

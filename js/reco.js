@@ -7,8 +7,8 @@ const wa = s => /[가-힣]$/.test(s) && (s.charCodeAt(s.length - 1) - 44032) % 2
 const quote = a => a.map(t => `'${t}'`).join(', ');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function matchOf(p) {
-  const pr = S.prefs, q = pinPos(p), d = q ? dist(ME, q) : null;
+function matchOf(p, pr = S.prefs) {          // pr: 저장된 취향 (설문 중에는 작성 중인 초안을 넘겨 미리 계산)
+  const q = pinPos(p), d = q ? dist(ME, q) : null;
   return { cat: pr.cats.includes(p.category), price: pr.prices.includes(p.price), d,
     near: pr.dist > 0 && d !== null && d <= pr.dist,
     tags: Object.entries(pr.tags).map(([g, sel]) => [g, (p.tags[g] || []).filter(t => sel.includes(t))]).filter(([, a]) => a.length) };
@@ -18,8 +18,8 @@ const RC = D.reco;
 const weights = () => RC.weights.filter(w => S.saved.size >= w.minSaved).at(-1);           // 저장이 많을수록 실제 행동(저장 기반)을 더 믿음
 const meDist = p => { const q = pinPos(p); return q ? dist(ME, q) : Infinity; };
 const feats = p => [`c:${p.category}`, ...Object.entries(p.tags).flatMap(([g, a]) => a.map(t => `t:${g}|${t}`))];   // 카테고리 + (그룹|태그)
-function tasteScore(p) {                     // 설문 취향: 카테고리 · 태그 일치 비율 · 가격대 (설정한 항목만 반영)
-  const pr = S.prefs, m = matchOf(p), T = RC.taste, sel = Object.values(pr.tags).flat().length;
+function tasteScore(p, pr = S.prefs) {       // 설문 취향: 카테고리 · 태그 일치 비율 · 가격대 (설정한 항목만 반영)
+  const m = matchOf(p, pr), T = RC.taste, sel = Object.values(pr.tags).flat().length;
   const parts = [[pr.cats.length, T.cat, m.cat ? 1 : 0],
     [sel, T.tags, sel ? m.tags.reduce((n, [, a]) => n + a.length, 0) / sel : 0],
     [pr.prices.length, T.price, m.price ? 1 : 0]].filter(x => x[0]);
