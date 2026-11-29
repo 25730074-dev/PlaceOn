@@ -10,7 +10,9 @@ function paintSignup() {
   const b = $('#sbtn');
   b.textContent = { idle: '동의하고 계정 만들기', busy: '계정을 만드는 중…', fail: '다시 시도' }[g.state];
   const miss = signupMissing(g);
-  $('[data-hint=need]').textContent = miss.length ? '남은 항목: ' + miss.join(' · ') : '✓ 모든 항목을 확인했어요';
+  const need = $('[data-hint=need]');
+  need.textContent = miss.length ? '남은 항목: ' + miss.join(' · ') : '✓ 모든 항목을 확인했어요';
+  if (!miss.length) need.classList.remove('err');                        // 다 채우면 강조 해제
   b.disabled = g.state === 'busy'; b.classList.toggle('off', miss.length > 0 && g.state !== 'fail');
 }
 

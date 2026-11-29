@@ -28,7 +28,13 @@ const FORM = {
     const g = S.signup;
     if (g.state === 'busy') return;
     const miss = signupMissing(g);
-    if (miss.length) { const n = $('[data-err=fail]'); if (n) n.textContent = '! 남은 항목: ' + miss.join(' · '); flash('남은 항목: ' + miss.join(' · ')); return; }
+    if (miss.length) {                       // 안내는 버튼 위 '남은 항목' 한 줄만 (빨간색으로 강조) + 첫 번째 빈 칸으로 이동
+      const need = $('[data-hint=need]'); if (need) need.classList.add('err');
+      const field = { '닉네임': 'signup.nick', '비밀번호': 'signup.pw', '비밀번호 확인': 'signup.pw2' }[miss[0]];
+      const el = field && $(`[data-in="${field}"]`);
+      if (el) el.focus(); else if (need) need.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
     g.state = 'busy'; g.msg = ''; paintSignup();
     const timeout = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000));   // 서버가 응답하지 않아도 '만드는 중…'에 멈추지 않게
     let r; try { r = await Promise.race([DB.signup(g.nick, g.pw), timeout]); } catch (e) { r = e.message === 'timeout' ? { err: 'timeout' } : { err: 'server', msg: e.message }; }
