@@ -39,7 +39,7 @@ function needLogin(pendingId) {             // 비로그인 상태에서 개인�
 const ACT = {
   go: a => nav(a),
   submit(a) { const f = $(`form[data-form="${a}"]`); if (f) syncForm(f); FORM[a]?.(); },
-  back() { if (S.screen === '02') { S.after = null; S.pending = null; } nav({ '02': '01', '03': '01', '06': '05', '07': S.from, '08': '11', '11': '09', '12': '11', '13': '11', '14': S.termsFrom, '15': '11', '16': '11' }[S.screen]); },
+  back() { if (S.screen === '02') { S.after = null; S.pending = null; } nav({ '02': '01', '03': '01', '06': '05', '07': S.from, '08': '11', '11': '09', '12': '11', '13': '11', '14': S.termsFrom, '15': '11', '16': '11', '18': '11' }[S.screen]); },
   tab(a) {
     if (a === 'home') return nav('04');
     if (a === 'search') return nav('05');
@@ -89,6 +89,7 @@ const ACT = {
   },
   view() { S.termsFrom = S.screen; nav('14'); },
   favcat(a) { S.favCat = a; render(); },
+  histdel(a) { S.history = S.history.filter(h => h.id !== +a); render(); flash('최근 본 장소에서 지웠어요.'); },   // 최근 본 장소 하나 지우기
   async logout() {
     if (S.screen === '08' && dirty() && !confirm('저장하지 않은 수정 내용이 있어요. 이동할까요?')) return;
     await signOut(); flash('로그아웃했어요.'); nav('01');       // 서버 모드: 남은 변경을 저장한 뒤 로그아웃

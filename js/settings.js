@@ -2,24 +2,40 @@
 const newUinfo = () => ({ nick: '', pw0: '', pw1: '', pw2: '', err: {}, ok: '' });
 const newDel = () => ({ pw: '', ok: false, err: '' });
 const MENU = [['12', '사용자 정보 설정', '닉네임·비밀번호 변경'], ['13', '테마 설정', '앱 색상 변경'],
-  ['08', '취향 설정', '선호 카테고리·태그·가격대·거리·검색 반경'], ['14', '이용 약관', '서비스 이용약관·개인정보 처리'],
-  ['15', '이용 동의 설정', '위치·취향 정보·마케팅 수신'], ['16', '회원 탈퇴', '계정과 저장된 데이터 삭제']];
+  ['08', '취향 설정', '카테고리별 이용 목적·가격대, 선호 태그·거리·검색 반경'],
+  ['15', '이용 동의 설정', '약관 보기 · 위치·취향 정보 이용'], ['18', '데이터 초기화', '즐겨찾기 · 최근 본 장소 지우기'],
+  ['16', '회원 탈퇴', '계정과 저장된 데이터 삭제']];
 const fld = (label, path, val, type = 'text', err = '') =>
   `<p class="lbl">${label}</p><div><input data-in="${path}" type="${type}" value="${esc(val)}" autocomplete="off"></div>${err ? `<p class="err">! ${err}</p>` : ''}`;
 const sw = (on, a, label) => `<button type="button" class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${label}" data-a="${a}"><i></i></button>`;
 const prefsForm = d => `
   <p class="lbl">선호 카테고리 · 복수 선택</p>
   <div class="row">${CATS.map(c => chip(c, d.cats.includes(c), 'pcat:' + c)).join('')}</div>
-  <p class="lbl">선호 태그 · 복수 선택</p>
-  ${Object.entries(D.tagGroups).map(([g, tags]) => `<p class="sub">${g}</p><div class="row">${tags.map(t => chip(t, (d.tags[g] || []).includes(t), `ptag:${g}|${t}`)).join('')}</div>`).join('')}
-  <p class="lbl">선호 가격대 · 복수 선택</p>
-  <div class="row">${D.prices.map(([v, l, s]) => chip(`${l} · ${s}`, d.prices.includes(v), 'pprice:' + v)).join('')}</div>
+  <p class="lbl">카테고리별 이용 목적 · 가격대</p>
+  ${d.cats.length ? CATS.filter(c => d.cats.includes(c)).map(c => catBox(d, c)).join('')
+    : '<p class="sub">카테고리를 고르면 카테고리마다 이용 목적과 가격대를 따로 정할 수 있어요.</p>'}
+  <p class="lbl">공통 선호 태그 · 복수 선택</p><p class="sub">모든 카테고리에 똑같이 적용돼요.</p>
+  ${Object.entries(D.tagGroups).filter(([g]) => g !== '이용 목적').map(([g, tags]) => `<p class="sub">${g}</p><div class="row">${tags.map(t => chip(t, (d.tags[g] || []).includes(t), `ptag:${g}|${t}`)).join('')}</div>`).join('')}
   <p class="lbl">선호 거리</p>
   <div class="row">${D.distances.map(([v, l]) => chip(l, d.dist === v, 'pdist:' + v)).join('')}</div>
   <p class="lbl">검색 반경</p><p class="sub">홈의 주변 추천에서 이 거리 안의 장소만 보여줘요.</p>
   <div class="row">${D.radii.map(v => chip(radiusText(v), d.radius === v, 'pradius:' + v)).join('')}</div>`;
-const savePrefs = () => { S.prefs = structuredClone(S.pdraft); S.nearCat = ''; persist(); };
-const prefsEmpty = pr => !pr.cats.length && !Object.keys(pr.tags).length && !pr.prices.length && !pr.dist;
+const priceChips = (d, c) => D.prices.map(([v, l, s]) => chip(`${l} · ${s}`, catPref(d, c).prices.includes(v), `pcprice:${c}|${v}`)).join('');
+const goalChips = (d, c) => GOALS[c].map(t => chip(t, catPref(d, c).goals.includes(t), `pgoal:${c}|${t}`)).join('');
+const catBox = (d, c) => `<div class="box stk"><p class="lbl">${esc(c)}</p>
+  ${GOALS[c].length ? `<p class="sub">이용 목적</p><div class="row">${goalChips(d, c)}</div>` : ''}
+  <p class="sub">가격대</p><div class="row">${priceChips(d, c)}</div></div>`;
+function cleanCat(d) {                       // 고르지 않은 카테고리·빈 항목은 지움
+  Object.keys(d.cat).forEach(c => { const cp = d.cat[c];
+    if (!d.cats.includes(c) || (!cp.goals.length && !cp.prices.length)) delete d.cat[c]; });
+}
+function catEdit(a, f) {                    // 'pgoal:카테고리|값' → 초안의 카테고리별 항목 수정 (비면 항목 삭제)
+  const i = a.lastIndexOf('|'), c = a.slice(0, i), d = S.pdraft, cp = d.cat[c] ||= { goals: [], prices: [] };
+  f(cp, a.slice(i + 1)); if (!cp.goals.length && !cp.prices.length) delete d.cat[c];
+  render();
+}
+const savePrefs = () => { cleanCat(S.pdraft); S.prefs = structuredClone(S.pdraft); S.nearCat = ''; persist(); };
+const prefsEmpty = pr => !pr.cats.length && !Object.keys(pr.tags).length && !Object.keys(pr.cat || {}).length && !pr.dist;
 
 /* ───────── 취향 설문 (가입 직후 · 홈 배너에서 진입): 4단계 질문 · 설정은 data/config.json 의 survey ───────── */
 const SV = D.survey, SV_N = 4;
@@ -31,11 +47,12 @@ function svAvail(cats) {                     // 고른 카테고리의 장소에
 }
 function svGroups(cats, step) {              // 2단계: 카테고리별 그룹 (order 순서) / 4단계: extra 그룹
   const av = svAvail(cats), want = new Set(step === 2 ? cats.flatMap(c => SV.groups[c] || []) : SV.extra);
-  return (step === 2 ? SV.order : SV.extra).filter(g => want.has(g) && av[g]).map(g => [g, av[g]]);
+  return (step === 2 ? SV.order : SV.extra).filter(g => g !== '이용 목적' && want.has(g) && av[g]).map(g => [g, av[g]]);   // 이용 목적은 카테고리별로 따로 물음
 }
 function svPrune(d) {                        // 카테고리를 바꾸면 더 이상 물어보지 않는 태그는 초안에서 지움
   const av = svAvail(d.cats);
   Object.keys(d.tags).forEach(g => { d.tags[g] = d.tags[g].filter(t => av[g]?.includes(t)); if (!d.tags[g].length) delete d.tags[g]; });
+  cleanCat(d);
 }
 const svFit = d => STORES.filter(p => tasteScore(p, d) >= SV.fit).length;   // 작성 중인 취향에 잘 맞는 장소 수
 const surveyTip = () => S.user && S.settings.consent.personal && S.settings.surveyTip && prefsEmpty(S.prefs)   // 홈 배너: 취향을 아직 안 알려준 사용자
@@ -54,12 +71,12 @@ function surveyBody() {
       `<div class="row">${CATS.map(c => chip(c, d.cats.includes(c), 'pcat:' + c)).join('')}</div>`
     : st === 2
     ? svQ('어떤 곳이 좋으세요?', '마음에 드는 것만 골라도 돼요. 안 골라도 괜찮아요.') +
-      (groups.length ? groups.map(svGroup(d)).join('') : '<p class="sub">고른 카테고리에는 더 여쭤볼 게 없어요. 다음으로 넘어가 주세요.</p>')
+      CATS.filter(c => d.cats.includes(c) && GOALS[c].length).map(c => `<p class="lbl">${esc(c)}에는 무엇을 하러 가세요?</p><div class="row">${goalChips(d, c)}</div>`).join('') +
+      (groups.length ? groups.map(svGroup(d)).join('') : '')
     : st === 3
-    ? svQ('가격대와 거리는요?', '여러 가격대를 골라도 돼요.') +
-      `<p class="lbl">한 번 갈 때 얼마 정도 쓰세요?</p>
-      <div class="row">${D.prices.map(([v, l, s]) => chip(`${l} · ${s}`, d.prices.includes(v), 'pprice:' + v)).join('')}</div>
-      <p class="lbl">얼마나 걸어갈 수 있으세요?</p>
+    ? svQ('가격대와 거리는요?', '카테고리마다 한 번 갈 때 쓰는 금액을 골라 주세요. 여러 개 골라도 돼요.') +
+      CATS.filter(c => d.cats.includes(c)).map(c => `<p class="lbl">${esc(c)}</p><div class="row">${priceChips(d, c)}</div>`).join('') +
+      `<p class="lbl">얼마나 걸어갈 수 있으세요?</p>
       <div class="row">${D.distances.map(([v, l]) => chip(l, d.dist === v, 'pdist:' + v)).join('')}</div>`
     : svQ('그 밖에 원하는 게 있나요?', '없으면 바로 시작해도 돼요.') +
       (groups.length ? groups.map(svGroup(d)).join('') : '<p class="sub">고른 카테고리에는 추가로 고를 항목이 없어요.</p>');
@@ -88,7 +105,7 @@ Object.assign(BAR, {
   '08': () => `${back}<span class="t">취향 설정</span>`, '11': () => `${back}<span class="t">설정</span>`,
   '12': () => `${back}<span class="t">사용자 정보 설정</span>`, '13': () => `${back}<span class="t">테마 설정</span>`,
   '14': () => `${back}<span class="t">이용 약관</span>`, '15': () => `${back}<span class="t">이용 동의 설정</span>`,
-  '16': () => `${back}<span class="t">회원 탈퇴</span>`,
+  '16': () => `${back}<span class="t">회원 탈퇴</span>`, '18': () => `${back}<span class="t">데이터 초기화</span>`,
   '17': () => `<span class="t">취향 설문</span><button type="button" class="auth" data-a="skip">건너뛰기</button>`
 });
 Object.assign(BODY, {
@@ -96,7 +113,7 @@ Object.assign(BODY, {
     ${S.settings.consent.personal ? '' : '<div class="box"><p class="err">취향 정보 이용에 동의하지 않아 추천에는 반영되지 않아요. (설정 > 이용 동의 설정)</p></div>'}
     ${prefsForm(S.pdraft)}
     <p class="sub">${dirty() ? '※ 저장하지 않은 수정이 있어요' : ''}</p>
-    ${btn('수정한 취향 저장', 'psave', 'p')}`,
+    <div class="savebar">${btn('저장', 'psave', 'p')}${btn('취소', 'pcancel', 'sm')}</div>`,
   '11': () => `<p class="h1">설정</p><p class="sub">계정과 추천 방식을 관리하세요.</p>
     <div class="menu">${MENU.map(([to, t, s]) => `<button type="button" class="mi ${to === '16' ? 'danger' : ''}" data-a="go:${to}"><span><b>${t}</b><small>${s}</small></span><i aria-hidden="true">›</i></button>`).join('')}</div>`,
   '12': () => { const U = S.uinfo; return `
@@ -121,20 +138,26 @@ Object.assign(BODY, {
     <div class="box"><div class="bt"><span><b>서비스 이용약관 (필수)</b></span><button type="button" class="b sm" data-a="view">보기</button></div>
       <div class="bt"><span><b>개인정보 수집·이용 (필수)</b></span><button type="button" class="b sm" data-a="view">보기</button></div>
       <p class="sub">필수 동의를 철회하려면 회원 탈퇴를 진행해 주세요.</p></div>
-    ${[['location', '위치 정보 이용', '내 위치 기준 주변 추천·거리 계산에 사용해요.'], ['personal', '취향 정보 이용', '설정한 취향을 추천 근거·정렬에 사용해요.'],
-       ['marketing', '마케팅 정보 수신 (선택)', '이벤트와 추천 소식을 받아요.']].map(([k, t, s]) =>
+    ${[['location', '위치 정보 이용', '내 위치 기준 주변 추천·거리 계산에 사용해요.'], ['personal', '취향 정보 이용', '설정한 취향을 추천 근거·정렬에 사용해요.']].map(([k, t, s]) =>
       `<div class="box bt"><span><b>${t}</b><br><span class="sub">${s}</span></span>${sw(c[k], 'consent:' + k, t)}</div>`).join('')}`; },
   '16': () => { const X = S.del; return `<p class="h1">회원 탈퇴</p><p class="sub">탈퇴하면 아래 데이터가 모두 삭제되고 복구할 수 없어요.</p>
     <div class="box">${li(['취향 설정 (선호 카테고리·태그·가격대·거리·검색 반경)', '즐겨찾기와 최근 본 장소', '테마·이용 동의 설정', '계정 정보 (닉네임·비밀번호)'])}</div>
     ${fld('비밀번호 확인', 'del.pw', X.pw, 'password', X.err)}
     <button type="button" class="ckb" data-a="delchk"><span class="ck">${X.ok ? '✓' : ''}</span><span>위 내용을 확인했고 탈퇴에 동의합니다</span></button>
     ${btn('회원 탈퇴', 'delete', 'danger')}`; },
-  '17': surveyBody
+  '17': surveyBody,
+  '18': () => `<p class="h1">데이터 초기화</p><p class="sub">지운 기록은 되돌릴 수 없어요. 취향 설정과 계정은 그대로 남아요.</p>
+    <div class="box bt"><span><b>즐겨찾기</b><br><span class="sub">저장한 장소 ${S.saved.size}곳</span></span>${S.saved.size ? btn('초기화', 'resetfav', 'sm danger') : '<span class="sub">비어 있음</span>'}</div>
+    <div class="box bt"><span><b>최근 본 장소</b><br><span class="sub">기록 ${S.history.length}곳 · 하나씩 지우려면 마이페이지 > 최근 본 장소</span></span>${S.history.length ? btn('초기화', 'resethist', 'sm danger') : '<span class="sub">비어 있음</span>'}</div>`
 });
 Object.assign(ACT, {
   pcat(a) { S.pdraft.cats = toggle(S.pdraft.cats, a); render(); },
   ptag(a) { const [g, t] = a.split('|'), d = S.pdraft; d.tags[g] = toggle(d.tags[g] || [], t); if (!d.tags[g].length) delete d.tags[g]; render(); },
-  pprice(a) { S.pdraft.prices = toggle(S.pdraft.prices, +a).sort(); render(); },
+  pgoal(a) { catEdit(a, (cp, t) => cp.goals = toggle(cp.goals, t)); },
+  pcprice(a) { catEdit(a, (cp, v) => cp.prices = toggle(cp.prices, +v).sort()); },
+  pcancel() { S.pdraft = structuredClone(S.prefs); nav('11'); flash('수정을 취소했어요.'); },
+  resetfav() { if (!S.saved.size || !confirm(`즐겨찾기 ${S.saved.size}곳을 모두 지울까요? 되돌릴 수 없어요.`)) return; S.saved = new Set(); render(); flash('즐겨찾기를 초기화했어요.'); },
+  resethist() { if (!S.history.length || !confirm(`최근 본 장소 ${S.history.length}곳을 모두 지울까요? 되돌릴 수 없어요.`)) return; S.history = []; render(); flash('최근 본 장소를 초기화했어요.'); },
   pdist(a) { S.pdraft.dist = +a; render(); },
   pradius(a) { S.pdraft.radius = +a; render(); },
   psave() { savePrefs(); flash('취향을 저장했어요.'); render(); },

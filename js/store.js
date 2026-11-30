@@ -14,8 +14,8 @@ const SES = {                                // 로그인 상태(LOCAL): 탭을 
   del: () => { try { sessionStorage.removeItem('placeon:session'); } catch {} }
 };
 const uKey = nick => nick.trim().toLowerCase();
-const emptyPrefs = () => ({ cats: [], tags: {}, prices: [], dist: 0, radius: 1000 });
-const defaultSettings = () => ({ theme: 0, consent: { location: true, personal: true, marketing: false }, surveyTip: true });   // surveyTip: 취향이 비어 있을 때 홈에 설문 안내 배너 표시
+const emptyPrefs = () => ({ cats: [], tags: {}, cat: {}, dist: 0, radius: 1000 });   // cat: { 카테고리: { goals: 이용 목적[], prices: 가격대[] } }
+const defaultSettings = () => ({ theme: 0, consent: { location: true, personal: true }, surveyTip: true });   // surveyTip: 취향이 비어 있을 때 홈에 설문 안내 배너 표시
 const emptyData = () => ({ saved: [], history: [], prefs: emptyPrefs(), settings: defaultSettings() });
 const snapshot = () => ({ saved: [...S.saved], history: S.history.slice(0, 30), prefs: S.prefs, settings: S.settings });   // 화면 상태 → 저장할 데이터
 const toHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -65,7 +65,8 @@ const LOCAL = (() => {
       const r = await this.signup('데모', 'Demo1234!'); SES.del(); if (r.err) return;
       const cafes = STORES.filter(s => s.category === '카페/디저트').slice(0, 2), food = STORES.find(s => s.category === '음식점'), now = Date.now();
       LS.set('data:' + r.acct.key, { saved: [cafes[0].id, cafes[1].id, food.id], history: [{ id: cafes[0].id, at: now }, { id: food.id, at: now - 2 * 3600e3 }],
-        prefs: { cats: ['카페/디저트', '음식점'], tags: { '분위기': ['조용함'], '이용 목적': ['카공'], '시설': ['콘센트 있음', 'Wi-Fi 있음'] }, prices: [1, 2], dist: 700, radius: 1000 },
+        prefs: { cats: ['카페/디저트', '음식점'], tags: { '분위기': ['조용함'], '시설': ['콘센트 있음', 'Wi-Fi 있음'] },
+          cat: { '카페/디저트': { goals: ['카공'], prices: [1, 2] }, '음식점': { goals: ['혼밥'], prices: [1, 2] } }, dist: 700, radius: 1000 },
         settings: defaultSettings() });
     }
   };
@@ -143,7 +144,7 @@ addEventListener('pagehide', () => DB.flush());   // 탭을 닫기 직전 남은
 /* ───────── 화면 상태(S) ↔ 계정 ───────── */
 function loginAs(acct) {                     // 계정 데이터를 화면 상태(S)로 불러옴
   const d = acct.data || {}, ds = defaultSettings();
-  const prefs = { ...emptyPrefs(), ...d.prefs }, settings = { ...ds, ...d.settings, consent: { ...ds.consent, ...d.settings?.consent } };
+  const prefs = normPrefs({ ...emptyPrefs(), ...structuredClone(d.prefs || {}) }), settings = { ...ds, ...d.settings, consent: { ...ds.consent, ...d.settings?.consent } };
   Object.assign(S, { user: true, userKey: acct.key, loginNick: acct.nick, createdAt: acct.createdAt,
     saved: new Set((d.saved || []).filter(id => place(id))), history: (d.history || []).filter(h => place(h.id)),   // stores.json 에서 사라진 장소는 제외
     prefs, pdraft: structuredClone(prefs), settings });

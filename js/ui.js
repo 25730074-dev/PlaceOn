@@ -30,7 +30,7 @@ function pcard(p, { mode = 'list', time = '' } = {}) {      // 장소 데이터�
   const foot = mode === 'fav'
     ? `<div class="bt"><span>상세 보기 →</span><button type="button" class="b sm" data-a="save:${p.id}">저장 해제</button></div>`
     : mode === 'recent'
-    ? `<div class="bt"><span>상세 보기 →</span><button type="button" class="b sm" data-a="place:${p.id}">상세 이동</button></div>` : '';
+    ? `<div class="bt"><span>상세 보기 →</span><button type="button" class="b sm" data-a="histdel:${p.id}" aria-label="${esc(p.name)} 기록 삭제">삭제</button></div>` : '';
   return `<div class="card" data-a="place:${p.id}">${thumb(p)}<div class="bd">
     ${time ? `<div class="sub">${time}</div>` : ''}<div class="bt"><span class="nm">${esc(p.name)}</span>${top}</div>
     <div class="row meta"><span class="badge">${esc(p.category)}</span><span class="sub">${esc(p.type || '업태 정보 없음')}</span></div>

@@ -7,11 +7,28 @@ const wa = s => /[가-힣]$/.test(s) && (s.charCodeAt(s.length - 1) - 44032) % 2
 const quote = a => a.map(t => `'${t}'`).join(', ');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* 취향 구조: 분위기·응대 등은 모든 카테고리 공통(pr.tags), 이용 목적·가격대는 카테고리별(pr.cat[카테고리]) */
+const GOALS = Object.fromEntries(CATS.map(c => [c, D.tagGroups['이용 목적'].filter(t => STORES.some(p => p.category === c && (p.tags['이용 목적'] || []).includes(t)))]));   // 카테고리별로 실제 있는 이용 목적
+const catPref = (pr, c) => (pr.cat || {})[c] || { goals: [], prices: [] };
+function effPrefs(p, pr = S.prefs) {          // 이 장소에 적용할 취향 = 공통 태그 + 이 장소 카테고리의 이용 목적 · 가격대
+  const cp = catPref(pr, p.category), tags = { ...pr.tags }; delete tags['이용 목적'];
+  if (cp.goals.length) tags['이용 목적'] = cp.goals;
+  return { tags, prices: cp.prices };
+}
+function normPrefs(pr) {                     // 예전 형식(모든 카테고리 공통 이용 목적·가격대) → 카테고리별 형식으로 옮김
+  pr.cat = pr.cat || {};
+  const goals = (pr.tags || {})['이용 목적'] || [], prices = pr.prices || [];
+  if (goals.length || prices.length) pr.cats.forEach(c => { const cp = pr.cat[c] ||= { goals: [], prices: [] };
+    if (!cp.goals.length) cp.goals = goals.filter(t => (GOALS[c] || []).includes(t));
+    if (!cp.prices.length) cp.prices = [...prices]; });
+  delete pr.tags['이용 목적']; delete pr.prices;
+  return pr;
+}
 function matchOf(p, pr = S.prefs) {          // pr: 저장된 취향 (설문 중에는 작성 중인 초안을 넘겨 미리 계산)
-  const q = pinPos(p), d = q ? dist(ME, q) : null;
-  return { cat: pr.cats.includes(p.category), price: pr.prices.includes(p.price), d,
+  const q = pinPos(p), d = q ? dist(ME, q) : null, e = effPrefs(p, pr);
+  return { cat: pr.cats.includes(p.category), price: e.prices.includes(p.price), d,
     near: pr.dist > 0 && d !== null && d <= pr.dist,
-    tags: Object.entries(pr.tags).map(([g, sel]) => [g, (p.tags[g] || []).filter(t => sel.includes(t))]).filter(([, a]) => a.length) };
+    tags: Object.entries(e.tags).map(([g, sel]) => [g, (p.tags[g] || []).filter(t => sel.includes(t))]).filter(([, a]) => a.length) };
 }
 /* ───────── 추천 점수 = 취향 + 거리 + 저장 기반 − 주의 감점 (각 0~1, 가중치는 data/config.json 의 reco) ───────── */
 const RC = D.reco;
@@ -19,10 +36,10 @@ const weights = () => RC.weights.filter(w => S.saved.size >= w.minSaved).at(-1);
 const meDist = p => { const q = pinPos(p); return q ? dist(ME, q) : Infinity; };
 const feats = p => [`c:${p.category}`, ...Object.entries(p.tags).flatMap(([g, a]) => a.map(t => `t:${g}|${t}`))];   // 카테고리 + (그룹|태그)
 function tasteScore(p, pr = S.prefs) {       // 설문 취향: 카테고리 · 태그 일치 비율 · 가격대 (설정한 항목만 반영)
-  const m = matchOf(p, pr), T = RC.taste, sel = Object.values(pr.tags).flat().length;
+  const m = matchOf(p, pr), e = effPrefs(p, pr), T = RC.taste, sel = Object.values(e.tags).flat().length;
   const parts = [[pr.cats.length, T.cat, m.cat ? 1 : 0],
     [sel, T.tags, sel ? m.tags.reduce((n, [, a]) => n + a.length, 0) / sel : 0],
-    [pr.prices.length, T.price, m.price ? 1 : 0]].filter(x => x[0]);
+    [e.prices.length, T.price, m.price ? 1 : 0]].filter(x => x[0]);
   const w = parts.reduce((n, x) => n + x[1], 0);
   return w ? parts.reduce((n, x) => n + x[1] * x[2], 0) / w : 0;
 }
@@ -79,27 +96,27 @@ function reasonsOf(p) {                      // 추천 근거
   return out;
 }
 function risksOf(p) {                        // 실패 가능성
-  const out = [], T = p.tags, pr = S.prefs, c = (T['혼잡도'] || [])[0];
+  const out = [], T = p.tags, pr = S.prefs, e = effPrefs(p), c = (T['혼잡도'] || [])[0];
   if (c === '혼잡함') out.push(`${p.peak || '피크 시간'}에 혼잡할 가능성이 높아요.`);
   else if (c === '보통' && p.peak) out.push(`${p.peak}에는 다소 붐빌 수 있어요.`);
   if (p.floors.length === 1 && p.floors[0] === '지하') out.push('지하 매장이라 찾아가기 어려울 수 있어요.');
   if (!personal()) return out;
   const goals = T['이용 목적'] || [], mood = (T['분위기'] || [])[0];
-  (pr.tags['이용 목적'] || []).filter(g => goals.length && !goals.includes(g)).forEach(g =>
+  (e.tags['이용 목적'] || []).filter(g => goals.length && !goals.includes(g)).forEach(g =>
     out.push(`${mood ? `분위기는 '${mood}'이지만 ` : ''}'${g}' 목적에는 적합하지 않을 수 있어요.`));
-  Object.entries(pr.tags).forEach(([g, sel]) => {
+  Object.entries(e.tags).forEach(([g, sel]) => {
     if (g === '이용 목적' || g === '시설' || !sel.length) return;
     const have = T[g] || [];
     if (have.length && !have.some(t => sel.includes(t))) out.push(`선호하는 ${g} ${quote(sel.slice(0, 2))}${wa(sel[Math.min(1, sel.length - 1)])} 달리 ${quote(have.slice(0, 2))} 쪽이에요.`);
   });
-  const fac = (pr.tags['시설'] || []).filter(t => T['시설'] && !T['시설'].includes(t));
+  const fac = (e.tags['시설'] || []).filter(t => T['시설'] && !T['시설'].includes(t));
   if (fac.length) out.push(`선호 시설 ${quote(fac)} 정보가 없어요.`);
-  if (pr.prices.length && p.price > Math.max(...pr.prices)) out.push(`선호 가격대보다 높은 편이에요 (${priceLabel(p.price)}).`);
+  if (e.prices.length && p.price > Math.max(...e.prices)) out.push(`${p.category} 선호 가격대보다 높은 편이에요 (${priceLabel(p.price)}).`);
   const q = pinPos(p); if (pr.dist > 0 && q && dist(ME, q) > pr.dist) out.push(`선호 거리(${distLabel(pr.dist)})보다 멀어요 (${distText(p)}).`);
   return out;
 }
 const NEXT = { '카페/디저트': ['음식점'], '음식점': ['카페/디저트'], '뷰티/미용': ['카페/디저트', '음식점'], '쇼핑': ['카페/디저트', '음식점'],
-  '문화/여가': ['음식점', '카페/디저트'], '편의점': ['카페/디저트'], '슈퍼/마트': ['카페/디저트'], '기타 서비스': ['카페/디저트'] };
+  '문화/여가': ['음식점', '카페/디저트'], '편의점': ['카페/디저트'], '슈퍼/마트': ['카페/디저트'] };
 function nextPlaces(p) {                     // 동선 추천: 이 장소 다음에 갈 만한 근처 장소 (최대 2곳)
   const pos = pinPos(p), lim = personal() && S.prefs.dist ? S.prefs.dist : 500, cats = NEXT[p.category] || [];
   const all = STORES.filter(s => s.id !== p.id && cats.includes(s.category)).map(s => { const q = pinPos(s); return { s, d: pos && q ? dist(pos, q) : null }; });
@@ -126,7 +143,7 @@ function explainHtml(p) {
       : '<p class="sub">근처에서 이어서 갈 만한 장소를 찾지 못했어요.</p>'}</div>`;
 }
 function tagsHtml(p) {
-  const sel = personal() ? new Set(Object.values(S.prefs.tags).flat()) : new Set(), all = Object.values(p.tags).flat();
+  const sel = personal() ? new Set(Object.values(effPrefs(p).tags).flat()) : new Set(), all = Object.values(p.tags).flat();
   return !p.price && !all.length ? '' : `<p class="lbl">태그 · 가격대</p><div class="row">${p.price ? `<span class="badge">${esc(priceLabel(p.price))}</span>` : ''}${all.map(t => `<span class="badge ${sel.has(t) ? '' : 'tag'}">${esc(t)}</span>`).join('')}</div>`;
 }
 function cardNote(p) {                       // 카드에는 근거·주의 한 줄씩만

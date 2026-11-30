@@ -61,15 +61,14 @@ const BODY = {
     const { mode } = S.search, query = esc(S.search.query), area = mode === 'area', res = searchStores();     // query 는 화면 표시용(esc 적용)
     return `
     <form data-form="search"><div class="bt"><div style="flex:1"><input data-in="search.query" placeholder="키워드, 지명 또는 장소명" value="${query}"></div>
-      <button type="button" data-a="clearq">지우기</button></div></form>
+      <button type="button" class="txtbtn" data-a="clearq">지우기</button></div></form>
     <p class="err">${S.err ? '! ' + S.err : ''}</p>
     <div class="row">${chip('키워드', !area, 'mode:keyword')}${chip('지명·장소명', area, 'mode:area')}</div>
     <div class="box"><p>${area ? '지명·장소명' : '키워드'} ‘${query}’ 검색 결과</p>
       <p>${area ? `‘${query}’ 지역 기준으로 장소를 추천합니다.` : '업소명·카테고리·업태에서 조건에 맞는 장소를 추천합니다.'}</p></div>
     <div class="bt"><p class="h2">추천 결과 ${res.length}개</p>${btn(`필터 · ${fcount(S.applied)}`, 'filter', 'sm')}</div>
     ${res.length ? res.slice(0, pageOf(S.shown.search)).map(p => pcard(p)).join('') + moreBtn('search', res.length) :
-      empty('조건에 맞는 결과가 없어요', '조건을 줄이거나 검색어를 바꿔 보세요.')}
-    <div class="box"><p>지명·장소명 검색으로 전환하면</p><p>‘명동’ → 명동 기준 추천</p><p>장소명 → 해당 장소가 속한 지역 기준 추천</p><p>결과 예시: 르뱅헤어 · 명동 기준</p></div>`; },
+      empty('조건에 맞는 결과가 없어요', '조건을 줄이거나 검색어를 바꿔 보세요.')}`; },
 
   '06': () => {
     const d = S.draft, q = esc(S.search.query), types = TYPES[d.category] || [];
@@ -122,5 +121,5 @@ const BODY = {
           mode: 'recent', time: h === items[0] && dayDiff(h.at) === 0 ? '방금 확인' : fmtTime(h.at)
         })).join('') : '';
       }).join('');
-    return `${userBlock('10')}<p class="h1">최근 본 장소</p><p class="sub">상세 정보를 확인한 순서대로 표시됩니다.</p>${body}`; }
+    return `${userBlock('10')}<p class="h1">최근 본 장소</p><p class="sub">상세 정보를 확인한 순서대로 표시됩니다. 삭제를 누르면 기록에서 지워져요.</p>${body}`; }
 };
