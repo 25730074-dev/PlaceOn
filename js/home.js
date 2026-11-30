@@ -7,7 +7,6 @@ let sheetIdx = 0, HOME = {}, POOL = [], KMAP = null, geoRun = false, ME = D.map.
 const GEO = LS.get('geo', null) || (() => { try { return JSON.parse(localStorage.getItem('geo2') || '{}'); } catch { return {}; } })();   // { id: [lat, lng] | null } — 지오코딩 캐시 (예전 키 geo2 에서 이어받음)
 const saveGeo = () => { LS.set('geo', GEO); try { localStorage.removeItem('geo2'); } catch {} };
 const onHome = () => !!$('#kmap');           // 지금 홈 화면인지 (다른 화면에서 홈 DOM 을 건드리지 않도록)
-const locText = () => '지도를 움직이면 그 주변을 추천해요';
 const pinPos = p => p.pos || GEO[p.id] || null;   // stores.json 좌표 우선, 없으면 지오코딩 캐시
 const NEAR_N = 10, PIN_N = 30;              // 바텀시트 목록은 상위 10곳, 지도 핀은 상위 30곳 (같은 순위에서 잘라 씀)
 const dist = ([la, lo], [la2, lo2]) => { const r = x => x * Math.PI / 180,
@@ -37,7 +36,6 @@ function watchMe() {                       // 실제 위치 추적 (HTTPS/localh
     if (!onHome()) return;                                                   // 다른 화면이면 위치만 갱신 (홈에 오면 그 위치로 다시 정렬)
     const ll = new kakao.maps.LatLng(...ME);
     if (meOv) meOv.setPosition(ll);
-    $('#hloc').textContent = locText();
     if (first) {                                                             // 첫 수신 때만: 내 위치 근처(3km)에 장소가 있으면 지도를 내 위치로 이동
       first = false;
       if (STORES.some(s => pinPos(s) && dist(ME, pinPos(s)) < 3000)) { if (KMAP) KMAP.setCenter(ll); }
@@ -83,7 +81,6 @@ function homeDraw() {                       // 칩·취향·추천 풀이 바뀔
   POOL = recommend(PIN_N).map(p => ({ p, pos: pinPos(p) }));          // 핀용 30곳 (목록은 이 중 앞 10곳)
   $('#hfbtn').textContent = `필터 · ${S.nearCat || '전체'}`;
   $('#hprefs').textContent = S.user ? `검색 반경 ${radiusText(S.prefs.radius)} · ${orderText()}` : '내 위치에서 가까운 순서로 보여드려요';
-  $('#hloc').textContent = locText();
   clearPins(); drawPins();
   drawView();
 }

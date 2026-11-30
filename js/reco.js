@@ -1,6 +1,7 @@
 /* js/reco.js — 취향 매칭 점수 · 추천 근거 / 실패 가능성 / 동선 추천 */
 const radiusText = v => v < 1000 ? v + 'm' : v / 1000 + 'km';
-const priceLabel = v => { const o = D.prices.find(x => x[0] === v); return o ? `${o[1]} (${o[2]})` : ''; };
+const priceScale = c => D.priceScales[c] || D.priceScales._default;      // 카테고리별 가격대 단계 [값, 문구]
+const priceLabel = (v, c) => (priceScale(c).find(x => x[0] === v) || [0, ''])[1];
 const distLabel = v => (D.distances.find(x => x[0] === v) || [0, '상관없음'])[1];
 const personal = () => S.user && S.settings.consent.personal;            // 취향 정보 이용에 동의한 로그인 사용자만 맞춤 추천
 const wa = s => /[가-힣]$/.test(s) && (s.charCodeAt(s.length - 1) - 44032) % 28 ? '과' : '와';   // 와/과
@@ -89,7 +90,7 @@ function reasonsOf(p) {                      // 추천 근거
   const m = matchOf(p), out = [];
   if (m.cat) out.push(`선호 카테고리 '${p.category}'${wa(p.category)} 일치`);
   m.tags.forEach(([g, a]) => out.push(`선호 태그 ${quote(a)}${wa(a.at(-1))} 일치 (${g})`));
-  if (m.price) out.push(`선호 가격대 '${priceLabel(p.price)}'${wa(priceLabel(p.price))} 일치`);
+  if (m.price) { const l = priceLabel(p.price, p.category); out.push(`선호 가격대 '${l}'${wa(l)} 일치`); }
   if (m.near) out.push(`선호 거리(${distLabel(S.prefs.dist)}) 이내 · 내 위치에서 ${distText(p)}`);
   const like = weights().behav ? savedLike(p) : null;         // 저장 기반 점수가 실제로 반영될 때만 표시
   if (like) out.push(`저장한 '${like.s.name}'${wa(like.s.name)} 비슷해요 (${quote(like.shared.slice(0, 2))})`);
@@ -111,7 +112,7 @@ function risksOf(p) {                        // 실패 가능성
   });
   const fac = (e.tags['시설'] || []).filter(t => T['시설'] && !T['시설'].includes(t));
   if (fac.length) out.push(`선호 시설 ${quote(fac)} 정보가 없어요.`);
-  if (e.prices.length && p.price > Math.max(...e.prices)) out.push(`${p.category} 선호 가격대보다 높은 편이에요 (${priceLabel(p.price)}).`);
+  if (e.prices.length && p.price > Math.max(...e.prices)) out.push(`${p.category} 선호 가격대보다 높은 편이에요 (${priceLabel(p.price, p.category)}).`);
   const q = pinPos(p); if (pr.dist > 0 && q && dist(ME, q) > pr.dist) out.push(`선호 거리(${distLabel(pr.dist)})보다 멀어요 (${distText(p)}).`);
   return out;
 }
@@ -144,7 +145,7 @@ function explainHtml(p) {
 }
 function tagsHtml(p) {
   const sel = personal() ? new Set(Object.values(effPrefs(p).tags).flat()) : new Set(), all = Object.values(p.tags).flat();
-  return !p.price && !all.length ? '' : `<p class="lbl">태그 · 가격대</p><div class="row">${p.price ? `<span class="badge">${esc(priceLabel(p.price))}</span>` : ''}${all.map(t => `<span class="badge ${sel.has(t) ? '' : 'tag'}">${esc(t)}</span>`).join('')}</div>`;
+  return !p.price && !all.length ? '' : `<p class="lbl">태그 · 가격대</p><div class="row">${p.price ? `<span class="badge">${esc(priceLabel(p.price, p.category))}</span>` : ''}${all.map(t => `<span class="badge ${sel.has(t) ? '' : 'tag'}">${esc(t)}</span>`).join('')}</div>`;
 }
 function cardNote(p) {                       // 카드에는 근거·주의 한 줄씩만
   if (!personal()) return '';

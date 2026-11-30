@@ -20,7 +20,7 @@ const prefsForm = d => `
   <div class="row">${D.distances.map(([v, l]) => chip(l, d.dist === v, 'pdist:' + v)).join('')}</div>
   <p class="lbl">검색 반경</p><p class="sub">홈의 주변 추천에서 이 거리 안의 장소만 보여줘요.</p>
   <div class="row">${D.radii.map(v => chip(radiusText(v), d.radius === v, 'pradius:' + v)).join('')}</div>`;
-const priceChips = (d, c) => D.prices.map(([v, l, s]) => chip(`${l} · ${s}`, catPref(d, c).prices.includes(v), `pcprice:${c}|${v}`)).join('');
+const priceChips = (d, c) => priceScale(c).map(([v, l]) => chip(l, catPref(d, c).prices.includes(v), `pcprice:${c}|${v}`)).join('');
 const goalChips = (d, c) => GOALS[c].map(t => chip(t, catPref(d, c).goals.includes(t), `pgoal:${c}|${t}`)).join('');
 const catBox = (d, c) => `<div class="box stk"><p class="lbl">${esc(c)}</p>
   ${GOALS[c].length ? `<p class="sub">이용 목적</p><div class="row">${goalChips(d, c)}</div>` : ''}

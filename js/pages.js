@@ -46,7 +46,7 @@ const BODY = {
 
   '04': () => `<div class="home">
     <div class="homemap"><div id="kmap" style="width:100%;height:100%"></div></div>
-    <div class="maptop"><span class="pill" id="hloc">${locText()}</span><button type="button" class="b sm" id="hfbtn" data-a="hfopen"></button><div class="dash" id="hstat"></div>${surveyTip()}</div>
+    <div class="maptop"><button type="button" class="b sm" id="hfbtn" data-a="hfopen"></button><div class="dash" id="hstat"></div>${surveyTip()}</div>
     <div class="ctrl"><button type="button" data-a="zin" aria-label="확대">+</button><button type="button" data-a="zout" aria-label="축소">−</button><button type="button" data-a="zme" aria-label="내 위치"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
     <section class="sheet">
       <div class="drag"><div class="grab"><i></i></div>
@@ -108,8 +108,7 @@ const BODY = {
     <div class="row">${[['전체', ''], ...cats.map(c => [c, c])].map(([l, v]) => chip(l, S.favCat === v, 'favcat:' + v)).join('')}</div>
     ${!all.length ? empty('저장한 장소가 없어요', '주변 장소를 둘러보고 마음에 드는 곳을 저장해 보세요.', btn('장소 탐색하기', 'go:04', 'sm'))
       : !list.length ? empty('이 카테고리에 저장한 장소가 없어요', '다른 카테고리를 선택해 보세요.')
-      : list.map(p => pcard(p, { mode: 'fav' })).join('')}
-    <p>장소를 누르면 상세로 이동합니다. 저장 해제한 장소는 이 목록에서 제외됩니다.</p>`; },
+      : list.map(p => pcard(p, { mode: 'fav' })).join('')}`; },
 
   '10': () => {
     const items = [...S.history].sort((a, b) => b.at - a.at);
@@ -121,5 +120,5 @@ const BODY = {
           mode: 'recent', time: h === items[0] && dayDiff(h.at) === 0 ? '방금 확인' : fmtTime(h.at)
         })).join('') : '';
       }).join('');
-    return `${userBlock('10')}<p class="h1">최근 본 장소</p><p class="sub">상세 정보를 확인한 순서대로 표시됩니다. 삭제를 누르면 기록에서 지워져요.</p>${body}`; }
+    return `${userBlock('10')}<p class="h1">최근 본 장소</p><p class="sub">상세 정보를 확인한 순서대로 표시됩니다.</p>${body}`; }
 };

@@ -26,13 +26,14 @@ const moreBtn = (key, total) => total > pageOf(S.shown[key]) ? btn(`더 보기 (
 
 function pcard(p, { mode = 'list', time = '' } = {}) {      // 장소 데이터는 모두 esc 해서 넣음
   const saved = S.saved.has(p.id);
-  const top = mode === 'list' ? `<button type="button" class="s ${saved ? 'on' : ''}" data-a="save:${p.id}">${saved ? '저장됨' : '저장'}</button>` : '';
+  const top = mode === 'list' ? `<button type="button" class="s ${saved ? 'on' : ''}" data-a="save:${p.id}">${saved ? '저장됨' : '저장'}</button>`
+    : '';
+  const del = mode === 'recent' ? `<button type="button" class="s" data-a="histdel:${p.id}" aria-label="${esc(p.name)} 기록 삭제">삭제</button>` : '';   // 최근 본 장소: 카드 우측 상단
   const foot = mode === 'fav'
     ? `<div class="bt"><span>상세 보기 →</span><button type="button" class="b sm" data-a="save:${p.id}">저장 해제</button></div>`
-    : mode === 'recent'
-    ? `<div class="bt"><span>상세 보기 →</span><button type="button" class="b sm" data-a="histdel:${p.id}" aria-label="${esc(p.name)} 기록 삭제">삭제</button></div>` : '';
+    : '';
   return `<div class="card" data-a="place:${p.id}">${thumb(p)}<div class="bd">
-    ${time ? `<div class="sub">${time}</div>` : ''}<div class="bt"><span class="nm">${esc(p.name)}</span>${top}</div>
+    ${time || del ? `<div class="bt"><span class="sub">${time}</span>${del}</div>` : ''}<div class="bt"><span class="nm">${esc(p.name)}</span>${top}</div>
     <div class="row meta"><span class="badge">${esc(p.category)}</span><span class="sub">${esc(p.type || '업태 정보 없음')}</span></div>
     <div class="sub">내 위치에서 ${distText(p)} · ${esc(p.area || '지역 정보 없음')} · ${esc(floorText(p))}</div>${cardNote(p)}${foot}</div></div>`;
 }
