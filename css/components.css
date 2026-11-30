@@ -71,8 +71,8 @@ button:disabled{border-style:dashed;cursor:not-allowed}
 .swatch.on i{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--text-a25)}
 .ex{margin:4px 0 0;padding-left:18px;font-size:14px}
 .ex li+li{margin-top:4px}
-.rt{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-top:8px;padding:10px 12px;border-radius:var(--r-sm);text-align:left}
-.rt .sub{text-align:right}
+.rt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin-top:8px;padding:10px 12px;border-radius:var(--r-sm);text-align:left}
+.rt .nm{word-break:keep-all;overflow-wrap:anywhere}   /* 긴 이름은 단어 단위로 줄바꿈 (글자 하나만 넘어가지 않게) */
 .note{margin-top:4px}
 .sub.warn{color:var(--danger)}
 .badge.tag{background:var(--bg);color:var(--text-a60);border:1px solid var(--line);font-weight:400}
