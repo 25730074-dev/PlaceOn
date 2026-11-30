@@ -92,3 +92,9 @@ button:disabled{border-style:dashed;cursor:not-allowed}
 .tipgo{padding:6px 4px 6px 14px;text-align:left}
 .tipx{width:40px;padding:0;font-size:20px;line-height:1}
 @keyframes msgin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 검색 지우기 (글자 버튼) · 취향 저장/취소 */
+.txtbtn{border:0;background:none;min-height:44px;padding:0 4px;font-size:15px;color:var(--theme);font-weight:700}
+.savebar{display:flex;gap:8px;align-items:stretch}
+.savebar .b.p{flex:1}
+.b.sm.danger{background:var(--danger);border-color:var(--danger);color:#fff}
