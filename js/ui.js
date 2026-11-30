@@ -10,7 +10,9 @@ const PHOTOS = {                              // 카테고리 → [폴더, 파�
   '뷰티/미용': ['beauty_cosmetology', ['Beauty_1.png', 'Beauty_2.png', 'Beauty_3.jpg', 'Cosmetology_1.png', 'Cosmetology_2.jpg', 'Cosmetology_3.png']],
   '쇼핑': ['shoping', ['Shopping_1.png', 'LineFriendsSquareMyeongdong_interior.jpg', 'Myeongdong_Flower_Shop_Exterior.jpg',
     'Myeongdong_Flower_Shop_Interior.jpg', 'Veronica_Flower_Shop_Interior.jpg']],
-  '문화/여가': ['entertainment', ['Entertainment_1.png', 'Entertainment_2.png', 'Entertainment_3.png', 'Entertainment_4.jpg', 'Entertainment_5.jpg', 'Entertainment_6.jpg']] };
+  '문화/여가': ['entertainment', ['Entertainment_1.png', 'Entertainment_2.png', 'Entertainment_3.png', 'Entertainment_4.jpg', 'Entertainment_5.jpg', 'Entertainment_6.jpg']],
+  '편의점': ['convenience_store', ['convenience_1.jpg', 'convenience_2.jpg']],
+  '슈퍼/마트': ['convenience_store', ['market_1.jpg', 'market_2.jpg']] };
 const photoOf = p => { const e = PHOTOS[p.category]; if (!e) return '';
   return `${IMG_BASE}${e[0]}/${e[1][Math.floor(((p.id * 2654435761) >>> 0) / 4294967296 * e[1].length)]}`; };
 const thumb = (p, cls = '') => { const src = photoOf(p);   // 이미지가 없거나 불러오지 못하면 아래 흑백 플레이스홀더가 그대로 보임
