@@ -50,7 +50,7 @@ const STORES = window.APP_STORES.map(r => ({
   type: r['업태명'] || '',
   floors: FLOOR[r['업소위치']] || [],
   pos: r['위도'] && r['경도'] ? [r['위도'], r['경도']] : null,      // 좌표 (stores.json 에 있으면 지오코딩 없이 바로 핀 표시)
-  ...(t => ({ tags: t['태그'] || {}, price: t['가격대'] || 0, peak: t['혼잡 시간'] || '' }))(window.APP_TAGS[r['업소명']] || {})   // data/place_tags.json (샘플 태그)
+  ...(t => ({ tags: t['태그'] || {}, price: t['가격대'] || 0, peak: t['혼잡 시간'] || '', party: t['인원'] || null }))(window.APP_TAGS[r['업소명']] || {})   // data/place_tags.json (샘플 태그)
 }));
 const BY = Object.fromEntries(STORES.map(s => [s.id, s]));
 const place = id => BY[id];

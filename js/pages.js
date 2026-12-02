@@ -93,7 +93,7 @@ const BODY = {
     <p class="h1">${esc(p.name)}</p><p class="sub">${esc(p.category)} · ${esc(p.type || '업태 정보 없음')}</p>
     <div class="row">${[p.area, ...p.floors].filter(Boolean).map(t => `<span class="box" style="padding:3px 10px">${esc(t)}</span>`).join('')}</div>
     <hr>
-    <p class="lbl">장소 정보</p><div class="kv"><span>도로명</span><span>${esc(p.address || none)}</span><span>지번</span><span>${esc(p.jibun || none)}</span><span>지역</span><span>${esc(p.area || none)}</span><span>위치</span><span>${esc(floorText(p))}</span></div>
+    <p class="lbl">장소 정보</p><div class="kv"><span>도로명</span><span>${esc(p.address || none)}</span><span>지번</span><span>${esc(p.jibun || none)}</span><span>지역</span><span>${esc(p.area || none)}</span><span>위치</span><span>${esc(floorText(p))}</span>${p.price ? `<span>가격대</span><span>${esc(priceLabel(p.price, p.category))} · 1인 기준</span>` : ''}${p.party && TS.partyCats.includes(p.category) ? `<span>인원</span><span>${partyText(p.party)}에게 좋아요</span>` : ''}</div>
     ${tagsHtml(p)}
     <div class="detailmap" id="dmap" role="img" aria-label="장소 위치 지도">지도를 불러오는 중…</div>
     ${explainHtml(p)}

@@ -43,6 +43,7 @@ const ACT = {
   tab(a) {
     if (a === 'home') return nav('04');
     if (a === 'search') return nav('05');
+    if (a === 'taste') return nav('19');                                 // 비로그인도 소개 화면을 볼 수 있음
     if (!S.user) { S.after = '09'; S.pending = null; return nav('02'); }
     nav('09');
   },
