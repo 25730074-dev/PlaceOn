@@ -98,3 +98,14 @@ button:disabled{border-style:dashed;cursor:not-allowed}
 .savebar{display:flex;gap:8px;align-items:stretch}
 .savebar .b.p{flex:1}
 .b.sm.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+
+/* 취향 탭 · 슬라이더 */
+input[type=range]{padding:0;border:0;background:transparent;box-shadow:none;height:32px;accent-color:var(--theme);cursor:pointer}
+input[type=range]:focus{box-shadow:none}
+.tc>*+*{margin-top:10px}
+.tsum{background:var(--theme-soft);color:var(--theme);border-radius:var(--r-sm);padding:10px 12px;font-size:15px;font-weight:700;word-break:keep-all}
+.ax .axv{font-size:14px;font-weight:700;color:var(--theme)}
+.ax.off .axv{color:var(--text-a60);font-weight:400}
+.ax.off input[type=range]{opacity:.35}
+.ax .ends{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-a60);margin-top:-4px}
+.txtbtn.sm{min-height:32px;font-size:13px;font-weight:400}
