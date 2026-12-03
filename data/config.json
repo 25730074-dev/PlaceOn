@@ -28,7 +28,7 @@
   "defaults": {
     "area": "명동",
     "search": {
-      "query": "카페",
+      "query": "",
       "mode": "keyword"
     }
   },
