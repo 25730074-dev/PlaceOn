@@ -102,10 +102,50 @@ button:disabled{border-style:dashed;cursor:not-allowed}
 /* 취향 탭 · 슬라이더 */
 input[type=range]{padding:0;border:0;background:transparent;box-shadow:none;height:32px;accent-color:var(--theme);cursor:pointer}
 input[type=range]:focus{box-shadow:none}
-.tc>*+*{margin-top:10px}
+.tc>*+*{margin-top:14px}
+.tc .ax{padding:0 10px}
 .tsum{background:var(--theme-soft);color:var(--theme);border-radius:var(--r-sm);padding:10px 12px;font-size:15px;font-weight:700;word-break:keep-all}
 .ax .axv{font-size:14px;font-weight:700;color:var(--theme)}
 .ax.off .axv{color:var(--text-a60);font-weight:400}
 .ax.off input[type=range]{opacity:.35}
 .ax .ends{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-a60);margin-top:-4px}
 .txtbtn.sm{min-height:32px;font-size:13px;font-weight:400}
+button.axv{border:0;background:none;padding:2px 0 2px 8px;min-height:32px;font-size:14px;font-weight:700;color:var(--theme)}
+button.axv i{font-style:normal;font-size:12px;margin-left:2px;color:var(--text-a60)}
+.ax.off button.axv{color:var(--text-a60);font-weight:400}
+
+/* 헤더 아래 첫 줄(뒤로 · 건너뛰기 · 초기화) */
+.backrow{border:0;background:none;padding:0;min-height:36px;display:inline-flex;align-items:center;gap:2px;color:var(--text-a60);font-size:14px}
+.backrow svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.toprow{min-height:36px}
+/* 취향 탭: 요약 카드 · 상세(슬라이더 여백) · 옆으로 넘기는 미리보기 */
+.tcard{display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px;border:0;border-radius:var(--r);box-shadow:var(--sh1);background:var(--surface);text-align:left}
+.tcard span{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tcard b{font-weight:700;font-size:16px}
+.tcard small{font-size:14px;color:var(--text-a60);word-break:keep-all;line-height:1.5}
+.tcard i{font-style:normal;font-size:22px;color:var(--text-a60)}
+#content>.gap,.gap{margin-top:28px}
+.tdetail>*+*{margin-top:24px}
+.axes{padding:4px 12px}
+.axes .ax+.ax{margin-top:26px}
+.ax input[type=range]{display:block;width:100%;margin:8px 0 2px}
+.ax .ends{margin-top:0}
+.pvrow{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px;margin-top:10px;scroll-snap-type:x mandatory}
+.pvc{flex:0 0 160px;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;padding:14px;border:0;border-radius:var(--r);box-shadow:var(--sh1);background:var(--surface);text-align:left}
+.pvc b{font-weight:700;word-break:keep-all;line-height:1.35}
+.pvc small{font-size:12px;color:var(--text-a60);word-break:keep-all;line-height:1.4}
+.menu .mi small{display:block}
+
+/* 카드: 저장 버튼이 이름 줄 높이를 늘리지 않게 · 근거(강조) / 주의 한 줄 */
+.card .s{min-height:28px;line-height:26px;padding:0 12px;margin:-3px 0 -5px}
+.note{margin-top:6px;display:flex;flex-direction:column;gap:2px}
+.note .sub{display:flex;gap:6px;align-items:baseline;line-height:1.4}
+.note .sub i{font-style:normal;font-weight:700;flex:none}
+.sub.ok{color:var(--theme);font-weight:700}
+.sub.warn{color:#B4651E}
+/* 카테고리 수정: 꺼진 카드는 흐리게 */
+.tcard.off b{color:var(--text-a60)}
+.tcard.off small{color:var(--text-a60)}
+.tcard .sw{flex:none;display:block}
+.tcard.edit{border:1px dashed var(--theme);box-shadow:none}
+.tcard.edit b{color:var(--theme)}
