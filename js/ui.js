@@ -8,7 +8,8 @@ const IMG = {                                 // 이미지 묶음 (모두 가로
   food: ['restuarant/Restaurant_Exterior_1', 'restuarant/Restaurant_Exterior_2', 'restuarant/Restaurant_Interior_1', 'restuarant/Restaurant_Interior_2', 'restuarant/Restaurant_Interior_3', 'restuarant/Restaurant_Interior_4'],
   bar: ['restuarant/Restaurant_Detail_1'],
   hair: ['beauty_cosmetology/Beauty_1', 'beauty_cosmetology/Beauty_2', 'beauty_cosmetology/Beauty_3'],
-  nail: ['beauty_cosmetology/Nail_1', 'beauty_cosmetology/Nail_2'], sauna: ['beauty_cosmetology/Sauna'],
+  nail: ['beauty_cosmetology/Nail_1', 'beauty_cosmetology/Nail_2'], sauna: ['beauty_cosmetology/Sauna'], derm: ['beauty_cosmetology/Dermatology'],
+  dept: ['beauty_cosmetology/Cosmetology_1'], workshop: ['Cafe/Cafe_Interior_1', 'Cafe/Cafe_Interior_2', 'Cafe/Cafe_Interior_3'],
   cosme: ['beauty_cosmetology/Cosmetology_1', 'beauty_cosmetology/Cosmetology_3'],
   goods: ['shoping/LineFriendsSquareMyeongdong_interior', 'beauty_cosmetology/Cosmetology_2'],
   flower: ['shoping/Shopping_1', 'shoping/Myeongdong_Flower_Shop_Exterior', 'shoping/Myeongdong_Flower_Shop_Interior', 'shoping/Veronica_Flower_Shop_Interior'],
@@ -16,16 +17,17 @@ const IMG = {                                 // 이미지 묶음 (모두 가로
   comic: ['entertainment/Entertainment_4', 'entertainment/Entertainment_5'], billiards: ['entertainment/Entertainment_6'],
   karaoke: ['entertainment/Karaoke_1', 'entertainment/Karaoke_2'], library: ['entertainment/Library'], cinema: ['entertainment/Theater'],
   conv: ['convenience_store/convenience_1', 'convenience_store/convenience_2'], market: ['convenience_store/market_1', 'convenience_store/market_2'] };
-function photoKey(p) {                        // 세부 업종에 맞는 이미지 묶음 (맞는 사진이 없으면 null → 회색 기본 이미지)
+function photoKey(p) {                        // 세부 업종 → 이미지 묶음 (모든 장소에 비슷한 이미지가 나오도록, 기본값까지 지정)
   const n = p.name, t = p.type, g = (p.tags['장르'] || [])[0];
   switch (p.category) {
     case '카페/디저트': return 'cafe';
     case '음식점': return t === '바' || t === '주점/호프' ? 'bar' : 'food';
-    case '뷰티/미용': return { '미용실': 'hair', '네일샵': 'nail', '목욕탕/사우나': 'sauna' }[t] || null;
+    case '뷰티/미용': return { '미용실': 'hair', '네일샵': 'nail', '목욕탕/사우나': 'sauna' }[t] || 'derm';   // 마사지·피부관리·피부과·성형외과·체형관리 → 관리실
     case '쇼핑': return /플라워|화원|꽃|Flower/i.test(n) || t === '꽃집' ? 'flower' : /화장품/.test(t) ? 'cosme' : /서적|문고|서원|책방/.test(n) ? 'library'
-      : t === '잡화/생활용품' ? 'goods' : null;
+      : t === '백화점' || t === '귀금속·주얼리' ? 'dept' : 'goods';                                          // 잡화·의류·편집숍·레코드샵 → 소품 매장
     case '문화/여가': return /클라이밍/.test(n) ? 'climbing' : /당구/.test(n) ? 'billiards' : /볼링/.test(n) ? 'bowling' : /노래|뮤직박스/.test(n) ? 'karaoke'
-      : { '만화카페': 'comic', '게임': 'arcade', '책·도서관': 'library', '영화': 'cinema' }[g] || null;
+      : { '만화카페': 'comic', '게임': 'arcade', '책·도서관': 'library', '전시·갤러리': 'library', '영화': 'cinema', '공연': 'cinema',
+          '노래·음악': 'bar', '공방·클래스': 'workshop', '운동': 'climbing' }[g] || 'arcade';
     case '편의점/마트': return t === '슈퍼/마트' ? 'market' : 'conv';
   }
   return null;
