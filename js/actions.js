@@ -39,7 +39,7 @@ function needLogin(pendingId) {             // 비로그인 상태에서 개인�
 const ACT = {
   go: a => nav(a),
   submit(a) { const f = $(`form[data-form="${a}"]`); if (f) syncForm(f); FORM[a]?.(); },
-  back() { if (S.screen === '02') { S.after = null; S.pending = null; } nav({ '02': '01', '03': '01', '06': '05', '07': S.from, '08': '11', '11': '09', '12': '11', '13': '11', '14': S.termsFrom, '15': '11', '16': '11', '18': '11' }[S.screen]); },
+  back() { if (S.screen === '02') { S.after = null; S.pending = null; } nav({ '02': '01', '03': '01', '06': '05', '07': S.from, '08': '11', '11': '09', '12': '11', '13': '11', '14': S.termsFrom, '15': '11', '16': '11', '18': '11', '20': '19', '21': '19', '22': '19' }[S.screen]); },
   tab(a) {
     if (a === 'home') return nav('04');
     if (a === 'search') return nav('05');

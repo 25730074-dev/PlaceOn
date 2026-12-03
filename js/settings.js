@@ -10,39 +10,46 @@ const sw = (on, a, label) => `<button type="button" class="sw ${on ? 'on' : ''}"
 /* ───────── 취향 슬라이더 (취향 탭 · 취향 설문 공통) ───────── */
 const tHost = () => S.screen === '17' ? S.pdraft : S.prefs;          // 설문은 초안에, 취향 탭은 바로 저장
 const eul = s => /[가-힣]$/.test(s) && (s.charCodeAt(s.length - 1) - 44032) % 28 ? '을' : '를';
-const LAST = { '조용하고': '조용한', '차분하고': '차분한', '편안하고': '편안한', '경쾌하고': '경쾌한', '활기차고': '활기찬', '아담하고': '아담한', '적당한 크기에': '적당한 크기의', '넓고': '넓은' };
+const PHRASE = {                             // 요약 문장 조각 (슬라이더 칸 순서와 같음, null = 문장에 넣지 않음)
+  mood: ['조용하고', '차분하고', '편안하고', '경쾌하고', '활기차고'], style: ['시장 느낌의', '로드샵 느낌의', '편집숍 같은', '브랜드 매장 같은', '백화점 같은'],
+  space: ['아담하고', '작은 편이고', '적당한 크기에', '넓은 편이고', '아주 넓고'], crowd: ['한적한', '여유로운', '적당히 붐비는', '조금 붐비는', '북적이는'],
+  clean: [null, '기본은 깨끗한', '깔끔한', '아주 깨끗한'], service: ['간섭 없이 편한', '빠르고 간단한', '친절하게 챙겨 주는'] };
+const LAST = { '조용하고': '조용한', '차분하고': '차분한', '편안하고': '편안한', '경쾌하고': '경쾌한', '활기차고': '활기찬', '아담하고': '아담한',
+  '작은 편이고': '작은 편인', '적당한 크기에': '적당한 크기의', '넓은 편이고': '넓은 편인', '아주 넓고': '아주 넓은' };
 function tasteSentence(c, cp) {              // 슬라이더 위치 → 한 줄 요약 ("조용하고 혼자 가기 좋은 1만원 이하의 카페를 좋아해요")
-  const w = [], n = TS.nouns[c] || c;
-  if (cp.mood != null) w.push(['조용하고', '차분하고', '편안하고', '경쾌하고', '활기차고'][cp.mood]);
-  if (cp.space != null) w.push(['아담하고', '적당한 크기에', '넓고'][cp.space]);
-  if (cp.crowd != null) w.push(['한적한', '적당히 붐비는', '북적이는'][cp.crowd]);
-  if (cp.party != null) w.push(cp.party === 1 ? '혼자 가기 좋은' : `${cp.party >= 5 ? '5명 이상' : cp.party + '명'}이 가기 좋은`);
-  if (cp.price != null) w.push(`${priceLabel(cp.price, c)}의`);
-  if (!w.length) return `${n}라면 어디든 좋아요`;
+  const w = [], n = TS.nouns[c] || c, has = a => axesOf(c).includes(a) && cp[a] != null;
+  if (catCfg(c).genre && (cp.genre || []).length) w.push(`${cp.genre.slice(0, 3).join('·')} 같은`);
+  ['mood', 'style', 'space', 'crowd', 'clean', 'service'].forEach(a => { if (has(a) && PHRASE[a][cp[a]]) w.push(PHRASE[a][cp[a]]); });
+  if (has('party')) w.push(cp.party === 1 ? '혼자 가기 좋은' : `${cp.party >= 5 ? '5명 이상' : cp.party + '명'}이 가기 좋은`);
+  if (has('price')) w.push(`${priceLabel(cp.price, c)}의`);
+  if (!w.length) return `${n}${eul(n) === '을' ? '이라면' : '라면'} 어디든 좋아요`;
   w[w.length - 1] = LAST[w.at(-1)] || w.at(-1);
   return `${w.join(' ')} ${n}${eul(n)} 좋아해요`;
 }
-function sliderRow(c, a, cp) {
+function sliderRow(c, a, cp) {               // 오른쪽 위 값을 누르면 '상관없음'으로, 슬라이더를 움직이면 다시 기준으로
   const steps = axSteps(a, c), mn = axMin(a), v = cp[a], off = v == null, k = `${esc(c)}|${a}`;
   return `<div class="ax ${off ? 'off' : ''}" data-axrow="${k}">
-    <div class="bt"><span class="lbl">${AX[a].label}${a === 'price' ? ' <small class="sub">1인 기준</small>' : ''}</span><span class="axv">${off ? '상관없음' : esc(axLabel(a, c, v))}</span></div>
+    <div class="bt"><span class="lbl">${AX[a].label}${a === 'price' ? ' <small class="sub">1인 기준</small>' : ''}</span>
+      <button type="button" class="axv" data-a="toff:${k}" aria-label="${esc(c)} ${AX[a].label} ${off ? '기준 정하기' : '상관없음으로 바꾸기'}">${off ? '상관없음' : esc(axLabel(a, c, v)) + ' <i aria-hidden="true">✕</i>'}</button></div>
     <input type="range" min="${mn}" max="${mn + steps.length - 1}" step="1" value="${off ? mn + Math.floor((steps.length - 1) / 2) : v}" data-ax="${k}" aria-label="${esc(c)} ${AX[a].label}">
-    <div class="ends"><span>${esc(steps[0])}</span><button type="button" class="txtbtn sm" data-a="toff:${k}">${off ? '기준 정하기' : '상관없음'}</button><span>${esc(steps.at(-1))}</span></div></div>`;
+    <div class="ends"><span>${esc(steps[0])}</span><span>${esc(steps.at(-1))}</span></div></div>`;
 }
-function tastePreview(c, pr) {               // 내 기준에 가까운 곳 3곳 (지도 화면 중심 근처 우선) — 개수는 보여주지 않음
-  const C = center();
-  return STORES.filter(p => p.category === c && pinPos(p)).map(p => ({ p, s: tasteScore(p, pr) * .88 + distScore(p, C) * .12 }))
-    .sort((a, b) => b.s - a.s).slice(0, 3).map(({ p }) => `<button type="button" class="rt" data-a="place:${p.id}"><span class="nm">${esc(p.name)}</span>
-      <span class="sub">${esc(p.area)} · ${esc(priceLabel(p.price, c))}${p.party && TS.partyCats.includes(c) ? ' · ' + partyText(p.party) : ''}</span></button>`).join('');
+function tastePreview(c, pr) {               // 내 기준에 가까운 곳 3곳 (지도 화면 근처 우선) — 옆으로 넘기는 작은 카드, 개수는 보여주지 않음
+  const C = center(), all = STORES.filter(p => p.category === c && pinPos(p)), R = Math.max(1500, pr.radius || 0);
+  const near = all.filter(p => dist(C, pinPos(p)) <= R);                 // 지도 화면 근처(검색 반경, 최소 1.5km)에서 먼저 고르고, 3곳이 안 되면 전체에서
+  return (near.length >= 3 ? near : all).map(p => ({ p, s: tasteScore(p, pr) * .88 + distScore(p, C) * .12 }))
+    .sort((a, b) => b.s - a.s).slice(0, 3).map(({ p }) => `<button type="button" class="pvc" data-a="place:${p.id}"><b>${esc(p.name)}</b>
+      <small>${[p.area, axesOf(c).includes('price') && priceLabel(p.price, c), hasParty(c) && p.party && partyText(p.party), catCfg(c).genre && p.tags['장르']?.join('·')].filter(Boolean).map(esc).join(' · ')}</small></button>`).join('');
 }
 function tasteCard(c, pr, survey) {
-  const cp = catPref(pr, c), axes = axesOf(c), main = axes.filter(a => !TS.extra.includes(a)), extra = axes.filter(a => TS.extra.includes(a));
+  const cp = catPref(pr, c), { main, extra, genre } = catCfg(c);
   const showExtra = (S.tmore || {})[c] || extra.some(a => cp[a] != null);
   return `<div class="box stk tc">
     <div class="bt"><p class="h2">${esc(c)}</p>${survey ? '' : `<button type="button" class="s" data-a="tdel:${esc(c)}" aria-label="${esc(c)} 빼기">빼기</button>`}</div>
     <p class="tsum" data-sum="${esc(c)}">${esc(tasteSentence(c, cp))}</p>
+    ${genre ? `<p class="lbl">좋아하는 장르 <small class="sub">여러 개 골라도 돼요</small></p><div class="row">${TS.genres.map(g => chip(g, (cp.genre || []).includes(g), `tgenre:${c}|${g}`)).join('')}</div>` : ''}
     ${main.map(a => sliderRow(c, a, cp)).join('')}
-    ${showExtra ? extra.map(a => sliderRow(c, a, cp)).join('') : `<button type="button" class="txtbtn sm" data-a="tmore:${esc(c)}">세부 기준 더보기 · 공간 · 붐빔</button>`}
+    ${showExtra ? extra.map(a => sliderRow(c, a, cp)).join('') : `<button type="button" class="txtbtn sm" data-a="tmore:${esc(c)}">세부 기준 더보기 · ${extra.map(a => AX[a].label).join(' · ')}</button>`}
     ${survey ? '' : `<p class="lbl">내 기준에 가까운 곳</p><div data-pv="${esc(c)}">${tastePreview(c, pr)}</div>
       <button type="button" class="txtbtn" data-a="tmap:${esc(c)}">지도에서 보기 →</button>`}</div>`;
 }
@@ -54,8 +61,7 @@ function fitLevel(pr) {                      // 설문: 맞는 장소 '수' 대�
 function paintAx(c, a) {                     // 슬라이더를 끄는 동안: 화면 전체를 다시 그리지 않고 해당 카드만 갱신
   const host = tHost(), cp = host.cat[c] || {}, q = s => document.querySelector(s);
   const row = q(`[data-axrow="${CSS.escape(c + '|' + a)}"]`);
-  if (row) { row.classList.toggle('off', cp[a] == null); row.querySelector('.axv').textContent = cp[a] == null ? '상관없음' : axLabel(a, c, cp[a]);
-    row.querySelector('[data-a^="toff:"]').textContent = cp[a] == null ? '기준 정하기' : '상관없음'; }
+  if (row) { row.classList.toggle('off', cp[a] == null); row.querySelector('.axv').innerHTML = cp[a] == null ? '상관없음' : esc(axLabel(a, c, cp[a])) + ' <i aria-hidden="true">✕</i>'; }
   const sum = q(`[data-sum="${CSS.escape(c)}"]`); if (sum) sum.textContent = tasteSentence(c, cp);
   const pv = q(`[data-pv="${CSS.escape(c)}"]`); if (pv) pv.innerHTML = tastePreview(c, host);
   const fit = q('.svcount'); if (fit && S.screen === '17') fit.textContent = fitLevel(host);
@@ -63,24 +69,50 @@ function paintAx(c, a) {                     // 슬라이더를 끄는 동안: �
 document.addEventListener('input', e => { const k = e.target.dataset.ax; if (!k) return;
   const i = k.lastIndexOf('|'), c = k.slice(0, i), a = k.slice(i + 1), host = tHost();
   (host.cat[c] ||= {})[a] = +e.target.value; paintAx(c, a); });
-document.addEventListener('change', e => { if (e.target.dataset.ax && S.screen === '19') { S.nearCat = ''; persist(); } });
-function tasteTab() {
+document.addEventListener('change', e => { if (e.target.dataset.ax && S.screen === '20') { S.nearCat = ''; persist(); } });
+const consentWarn = () => S.settings.consent.personal ? '' : '<div class="box"><p class="err">취향 정보 이용에 동의하지 않아 추천에는 반영되지 않아요. (설정 > 이용 동의 설정)</p></div>';
+function tasteTab() {                        // 취향 탭 첫 화면: 카테고리별 한 줄 요약 (누르면 상세)
   if (!S.user) return `<p class="h1">나의 취향</p><p class="sub">카페에선 조용한 곳, 식당에선 시끌벅적한 곳. 카테고리마다 다른 기준으로 추천해요.</p>
-    <div class="box stk tc"><p class="h2">카페/디저트</p><p class="tsum">조용하고 혼자 가기 좋은 1만원 이하의 카페를 좋아해요</p></div>
-    <div class="box stk tc"><p class="h2">음식점</p><p class="tsum">활기차고 4명이 가기 좋은 3~5만원대의 식당을 좋아해요</p></div>
+    <div class="tcard"><span><b>카페/디저트</b><small>조용하고 혼자 가기 좋은 1만원 이하의 카페를 좋아해요</small></span></div>
+    <div class="tcard"><span><b>음식점</b><small>활기차고 4명이 가기 좋은 3~5만원대의 식당을 좋아해요</small></span></div>
     ${btn('로그인하고 내 기준 만들기', 'login', 'p')}`;
   const pr = S.prefs, rest = CATS.filter(c => !pr.cats.includes(c));
-  return `<p class="h1">나의 취향</p><p class="sub">카테고리마다 기준을 따로 정해요. 슬라이더를 움직이면 바로 반영돼요.</p>
-    ${S.settings.consent.personal ? '' : '<div class="box"><p class="err">취향 정보 이용에 동의하지 않아 추천에는 반영되지 않아요. (설정 > 이용 동의 설정)</p></div>'}
-    ${pr.cats.length ? CATS.filter(c => pr.cats.includes(c)).map(c => tasteCard(c, pr)).join('')
+  return `<p class="h1">나의 취향</p><p class="sub">카테고리를 누르면 기준을 바꿀 수 있어요.</p>${consentWarn()}
+    ${pr.cats.length ? CATS.filter(c => pr.cats.includes(c)).map(c => `<button type="button" class="tcard" data-a="topen:${esc(c)}">
+      <span><b>${esc(c)}</b><small>${esc(tasteSentence(c, catPref(pr, c)))}</small></span><i aria-hidden="true">›</i></button>`).join('')
       : empty('아직 정한 기준이 없어요', '아래에서 카테고리를 추가하거나 취향 설문을 해 보세요.', btn('취향 설문 하기', 'go:17', 'sm'))}
-    ${rest.length ? `<p class="lbl">카테고리 추가</p><div class="row">${rest.map(c => chip('+ ' + c, false, 'tadd:' + c)).join('')}</div>` : ''}
-    <hr><p class="h2">모든 카테고리 공통</p>
-    <p class="lbl">꼭 필요한 시설</p><div class="row">${D.tagGroups['시설'].map(t => chip(t, (pr.fac || []).includes(t), 'tfac:' + t)).join('')}</div>
-    <p class="lbl">선호 거리</p><div class="row">${D.distances.map(([v, l]) => chip(l, pr.dist === v, 'pdist:' + v)).join('')}</div>
-    <p class="lbl">검색 반경</p><p class="sub">홈의 주변 추천에서 이 거리 안의 장소만 보여줘요.</p>
-    <div class="row">${D.radii.map(v => chip(radiusText(v), pr.radius === v, 'pradius:' + v)).join('')}</div>
-    ${btn('취향 설문 다시 하기', 'go:17', 'sm')}`;
+    <button type="button" class="tcard edit" data-a="go:22"><span><b>카테고리 수정</b><small>${rest.length ? `${rest.slice(0, 3).join(' · ')}${rest.length > 3 ? ' 등' : ''}을 추가하거나, 관심 없는 카테고리를 빼요` : '관심 없는 카테고리를 빼요'}</small></span><i aria-hidden="true">›</i></button>
+    <div class="menu gap"><button type="button" class="mi" data-a="go:21"><span><b>모든 카테고리 공통</b><small>꼭 필요한 시설 · 선호 거리 · 검색 반경</small></span><i aria-hidden="true">›</i></button>
+      <button type="button" class="mi" data-a="go:17"><span><b>취향 설문 다시 하기</b><small>질문에 답하며 처음부터 정해요</small></span><i aria-hidden="true">›</i></button></div>`;
+}
+function tasteDetail() {                     // 카테고리 하나의 슬라이더 화면
+  const c = S.tcat, pr = S.prefs;
+  if (!S.user || !pr.cats.includes(c)) return tasteTab();
+  const cp = catPref(pr, c), { main, extra, genre } = catCfg(c), showExtra = (S.tmore || {})[c] || extra.some(a => cp[a] != null);
+  return `<div class="tdetail">
+    <div class="bt"><p class="h1">${esc(c)}</p><button type="button" class="txtbtn sm" data-a="treset:${esc(c)}">초기화</button></div>
+    ${consentWarn()}
+    <p class="tsum" data-sum="${esc(c)}">${esc(tasteSentence(c, cp))}</p>
+    ${genre ? `<div><p class="lbl">좋아하는 장르 <small class="sub">여러 개 골라도 돼요</small></p><div class="row">${TS.genres.map(g => chip(g, (cp.genre || []).includes(g), `tgenre:${c}|${g}`)).join('')}</div></div>` : ''}
+    <div class="axes">${main.map(a => sliderRow(c, a, cp)).join('')}${showExtra ? extra.map(a => sliderRow(c, a, cp)).join('') : ''}</div>
+    ${showExtra ? '' : `<button type="button" class="txtbtn sm" data-a="tmore:${esc(c)}">세부 기준 더보기 · ${extra.map(a => AX[a].label).join(' · ')}</button>`}
+    <div><div class="bt"><p class="lbl">내 기준에 가까운 곳</p><button type="button" class="txtbtn sm" data-a="tmap:${esc(c)}">지도에서 보기 →</button></div>
+      <div class="pvrow" data-pv="${esc(c)}">${tastePreview(c, pr)}</div></div></div>`;
+}
+function tasteEdit() {                       // 카테고리 수정: 모든 카테고리를 같은 요약 카드로, 스위치로 넣고 빼기 (뺐다가 다시 넣으면 이전 기준이 돌아옴)
+  const pr = S.prefs;
+  return `<div><p class="h1">카테고리 수정</p><p class="sub">추천받고 싶은 카테고리를 켜 주세요.</p></div>
+    ${CATS.map(c => { const on = pr.cats.includes(c);
+      return `<button type="button" class="tcard ${on ? '' : 'off'}" data-a="ttoggle:${esc(c)}" role="switch" aria-checked="${on}">
+        <span><b>${esc(c)}</b><small>${on ? esc(tasteSentence(c, catPref(pr, c))) : '아직 기준이 없어요'}</small></span><i class="sw ${on ? 'on' : ''}" aria-hidden="true"><i></i></i></button>`; }).join('')}`;
+}
+function tasteCommon() {                     // 모든 카테고리 공통 기준
+  const pr = S.prefs;
+  return `<div class="tdetail"><div><p class="h1">공통 기준</p><p class="sub">모든 카테고리 추천에 똑같이 적용돼요.</p></div>
+    <div><p class="lbl">꼭 필요한 시설</p><div class="row">${D.tagGroups['시설'].map(t => chip(t, (pr.fac || []).includes(t), 'tfac:' + t)).join('')}</div></div>
+    <div><p class="lbl">선호 거리</p><div class="row">${D.distances.map(([v, l]) => chip(l, pr.dist === v, 'pdist:' + v)).join('')}</div></div>
+    <div><p class="lbl">검색 반경</p><p class="sub">홈의 주변 추천에서 이 거리 안의 장소만 보여줘요.</p>
+      <div class="row">${D.radii.map(v => chip(radiusText(v), pr.radius === v, 'pradius:' + v)).join('')}</div></div></div>`;
 }
 const savePrefs = () => { S.prefs = structuredClone(S.pdraft); S.nearCat = ''; persist(); };
 const prefsEmpty = pr => !pr.cats.length && !(pr.fac || []).length && !pr.dist;
@@ -123,15 +155,14 @@ const TERMS = [['서비스 이용약관', ['제1조 (목적) 이 약관은 Place
 const joined = () => new Date(S.createdAt || Date.now()).toLocaleDateString('ko-KR');
 const tryPw = async pw => { try { return await DB.checkPw(pw); } catch { return false; } };   // 현재 비밀번호 확인 (네트워크 오류는 불일치로 처리)
 
-Object.assign(BAR, {
-  '19': mainBar, '11': () => `${back}<span class="t">설정</span>`,
-  '12': () => `${back}<span class="t">사용자 정보 설정</span>`, '13': () => `${back}<span class="t">테마 설정</span>`,
-  '14': () => `${back}<span class="t">이용 약관</span>`, '15': () => `${back}<span class="t">이용 동의 설정</span>`,
-  '16': () => `${back}<span class="t">회원 탈퇴</span>`, '18': () => `${back}<span class="t">데이터 초기화</span>`,
-  '17': () => `<span class="t">취향 설문</span><button type="button" class="auth" data-a="skip">건너뛰기</button>`
+Object.assign(TOP, {
+  '11': () => backBtn('마이페이지'), '12': () => backBtn('설정'), '13': () => backBtn('설정'), '14': () => backBtn('뒤로'),
+  '15': () => backBtn('설정'), '16': () => backBtn('설정'), '18': () => backBtn('설정'),
+  '17': () => `<div class="bt toprow"><span class="lbl">취향 설문</span><button type="button" class="txtbtn" data-a="skip">건너뛰기</button></div>`,
+  '20': () => backBtn('나의 취향'), '21': () => backBtn('나의 취향'), '22': () => backBtn('나의 취향')
 });
 Object.assign(BODY, {
-  '19': tasteTab,
+  '19': tasteTab, '20': tasteDetail, '21': tasteCommon, '22': tasteEdit,
   '11': () => `<p class="h1">설정</p><p class="sub">계정과 추천 방식을 관리하세요.</p>
     <div class="menu">${MENU.map(([to, t, s]) => `<button type="button" class="mi ${to === '16' ? 'danger' : ''}" data-a="go:${to}"><span><b>${t}</b><small>${s}</small></span><i aria-hidden="true">›</i></button>`).join('')}</div>`,
   '12': () => { const U = S.uinfo; return `
@@ -170,13 +201,20 @@ Object.assign(BODY, {
 });
 Object.assign(ACT, {
   pcat(a) { S.pdraft.cats = toggle(S.pdraft.cats, a); render(); },                 // 설문 1단계
-  tadd(c) { const pr = S.prefs; if (!pr.cats.includes(c)) pr.cats.push(c); pr.cat[c] ||= {}; render(); },   // 취향 탭: 카테고리 추가
-  tdel(c) { S.prefs.cats = S.prefs.cats.filter(x => x !== c); S.nearCat = ''; render(); flash(`${c} 기준을 뺐어요. 다시 추가하면 이전 값이 돌아와요.`); },
+  topen(c) { S.tcat = c; nav('20'); },
+  ttoggle(c) {                               // 카테고리 수정: 켜기/끄기 (기준 값은 남겨 둠)
+    const pr = S.prefs; pr.cats = pr.cats.includes(c) ? pr.cats.filter(x => x !== c) : [...pr.cats, c]; pr.cat[c] ||= {}; S.nearCat = ''; render();
+  },
+  treset(c) {                                // 이 카테고리 기준을 모두 '상관없음'으로
+    if (!confirm(`${c}의 기준을 모두 '상관없음'으로 되돌릴까요?`)) return;
+    S.prefs.cat[c] = {}; S.tmore = { ...S.tmore, [c]: false }; render(); flash(`${c} 기준을 초기화했어요.`);
+  },
   toff(k) {                                  // 슬라이더 '상관없음' ↔ '기준 정하기'
     const i = k.lastIndexOf('|'), c = k.slice(0, i), a = k.slice(i + 1), cp = tHost().cat[c] ||= {};
     cp[a] = cp[a] == null ? axMin(a) + Math.floor((axSteps(a, c).length - 1) / 2) : null; render();
   },
   tmore(c) { S.tmore = { ...S.tmore, [c]: true }; render(); },
+  tgenre(k) { const i = k.lastIndexOf('|'), c = k.slice(0, i), cp = tHost().cat[c] ||= {}; cp.genre = toggle(cp.genre || [], k.slice(i + 1)); render(); },
   tmap(c) { S.nearCat = c; nav('04'); },
   tfac(t) { const h = tHost(); h.fac = toggle(h.fac || [], t); render(); },
   pdist(a) { tHost().dist = +a; render(); },
