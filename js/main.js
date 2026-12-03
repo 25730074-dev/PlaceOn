@@ -55,7 +55,7 @@ const FORM = {
     loginAs(r.acct); nav('17'); flash('계정을 만들었어요. 취향 설문을 시작해요.');           // 가입 직후 자동 로그인 → 취향 설문
   },
   search() {
-    if (!S.search.query.trim()) { S.err = '검색어를 입력해 주세요.'; return render(); }
+    if (!S.search.query.trim() && !fcount(S.applied)) { S.err = '검색어를 입력하거나 필터로 업종을 골라 주세요.'; return render(); }
     S.err = ''; S.shown.search = 1; render();
   }
 };

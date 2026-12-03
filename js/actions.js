@@ -90,9 +90,10 @@ const ACT = {
   },
   view() { S.termsFrom = S.screen; nav('14'); },
   favcat(a) { S.favCat = a; render(); },
+  dlgok() { const f = ASK; closeAsk(); f?.(); },
+  dlgno: () => closeAsk(),
   histdel(a) { S.history = S.history.filter(h => h.id !== +a); render(); flash('최근 본 장소에서 지웠어요.'); },   // 최근 본 장소 하나 지우기
   async logout() {
-    if (S.screen === '08' && dirty() && !confirm('저장하지 않은 수정 내용이 있어요. 이동할까요?')) return;
     await signOut(); flash('로그아웃했어요.'); nav('01');       // 서버 모드: 남은 변경을 저장한 뒤 로그아웃
   }
 };

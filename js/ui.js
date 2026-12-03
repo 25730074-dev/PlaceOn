@@ -35,6 +35,7 @@ const photoOf = p => { const e = IMG[photoKey(p)]; if (!e) return '';
 const thumb = (p, cls = '') => { const src = photoOf(p);   // 이미지가 없거나 불러오지 못하면 아래 흑백 플레이스홀더가 그대로 보임
   return `<div class="thumb ${cls}" aria-hidden="true"><span>${cls === 'h' ? '장소 이미지' : '이미지'}</span>${src ? `<img src="${src}" alt="" loading="lazy" onload="this.style.opacity=1" onerror="this.remove()">` : ''}</div>`; };
 const img = (t, cls = '') => `<div class="img ${cls}"><span>${t}</span></div>`;
+const fmtDay = t => new Date(t).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });   // 12월 1일
 const fmtTime = t => new Date(t).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
 const dayDiff = t => { const a = new Date(t), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 864e5); };
 const dirty = () => JSON.stringify(S.pdraft) !== JSON.stringify(S.prefs);
@@ -43,12 +44,10 @@ const moreBtn = (key, total) => total > pageOf(S.shown[key]) ? btn(`더 보기 (
 
 function pcard(p, { mode = 'list', time = '' } = {}) {      // 장소 데이터는 모두 esc 해서 넣음
   const saved = S.saved.has(p.id);
-  const top = mode === 'list' ? `<button type="button" class="s ${saved ? 'on' : ''}" data-a="save:${p.id}">${saved ? '저장됨' : '저장'}</button>`
+  const top = mode === 'list' || mode === 'fav' ? `<button type="button" class="s ${saved ? 'on' : ''}" data-a="save:${p.id}">${saved ? '저장됨' : '저장'}</button>`
     : '';
   const del = mode === 'recent' ? `<button type="button" class="s" data-a="histdel:${p.id}" aria-label="${esc(p.name)} 기록 삭제">삭제</button>` : '';   // 최근 본 장소: 카드 우측 상단
-  const foot = mode === 'fav'
-    ? `<div class="bt"><span>상세 보기 →</span><button type="button" class="b sm" data-a="save:${p.id}">저장 해제</button></div>`
-    : '';
+  const foot = '';
   return `<div class="card" data-a="place:${p.id}">${thumb(p)}<div class="bd">
     ${time || del ? `<div class="bt"><span class="sub">${time}</span>${del}</div>` : ''}<div class="bt"><span class="nm">${esc(p.name)}</span>${top}</div>
     <div class="row meta"><span class="badge">${esc(p.category)}</span><span class="sub">${esc(p.type || '업태 정보 없음')}</span></div>
@@ -76,3 +75,13 @@ const TOP = {
   '06': () => `<div class="bt toprow">${backBtn('검색')}<button type="button" class="txtbtn" data-a="freset">초기화</button></div>`,
   '07': () => backBtn('뒤로')
 };
+
+/* ───────── 확인 팝업 (브라우저 confirm 대신) ───────── */
+let ASK = null;
+function ask(title, sub, okLabel, fn) {
+  ASK = fn; document.querySelector('#dlg')?.remove();
+  $('#phone').insertAdjacentHTML('beforeend', `<div class="pop" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt"><div class="popbg" data-a="dlgno"></div>
+    <div class="popbox"><p class="h2" id="dlgt">${esc(title)}</p>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}
+      <div class="dlgbt">${btn('취소', 'dlgno', 'sm')}${btn(esc(okLabel), 'dlgok', 'sm danger')}</div></div></div>`);
+}
+const closeAsk = () => { ASK = null; document.querySelector('#dlg')?.remove(); };

@@ -73,9 +73,7 @@ document.addEventListener('change', e => { if (e.target.dataset.ax && S.screen =
 const consentWarn = () => S.settings.consent.personal ? '' : '<div class="box"><p class="err">취향 정보 이용에 동의하지 않아 추천에는 반영되지 않아요. (설정 > 이용 동의 설정)</p></div>';
 function tasteTab() {                        // 취향 탭 첫 화면: 카테고리별 한 줄 요약 (누르면 상세)
   if (!S.user) return `<p class="h1">나의 취향</p><p class="sub">카페에선 조용한 곳, 식당에선 시끌벅적한 곳. 카테고리마다 다른 기준으로 추천해요.</p>
-    <div class="tcard"><span><b>카페/디저트</b><small>조용하고 혼자 가기 좋은 1만원 이하의 카페를 좋아해요</small></span></div>
-    <div class="tcard"><span><b>음식점</b><small>활기차고 4명이 가기 좋은 3~5만원대의 식당을 좋아해요</small></span></div>
-    ${btn('로그인하고 내 기준 만들기', 'login', 'p')}`;
+    ${empty('아직 정한 기준이 없어요', '로그인하면 카테고리마다 나만의 기준을 정할 수 있어요.', btn('로그인하고 내 기준 만들기', 'login', 'p sm'))}`;
   const pr = S.prefs, rest = CATS.filter(c => !pr.cats.includes(c));
   return `<p class="h1">나의 취향</p><p class="sub">카테고리를 누르면 기준을 바꿀 수 있어요.</p>${consentWarn()}
     ${pr.cats.length ? CATS.filter(c => pr.cats.includes(c)).map(c => `<button type="button" class="tcard" data-a="topen:${esc(c)}">
@@ -206,8 +204,8 @@ Object.assign(ACT, {
     const pr = S.prefs; pr.cats = pr.cats.includes(c) ? pr.cats.filter(x => x !== c) : [...pr.cats, c]; pr.cat[c] ||= {}; S.nearCat = ''; render();
   },
   treset(c) {                                // 이 카테고리 기준을 모두 '상관없음'으로
-    if (!confirm(`${c}의 기준을 모두 '상관없음'으로 되돌릴까요?`)) return;
-    S.prefs.cat[c] = {}; S.tmore = { ...S.tmore, [c]: false }; render(); flash(`${c} 기준을 초기화했어요.`);
+    ask(`${c} 기준을 초기화할까요?`, '모든 기준이 상관없음으로 돌아가요.', '초기화', () => {
+      S.prefs.cat[c] = {}; S.tmore = { ...S.tmore, [c]: false }; render(); flash(`${c} 기준을 초기화했어요.`); });
   },
   toff(k) {                                  // 슬라이더 '상관없음' ↔ '기준 정하기'
     const i = k.lastIndexOf('|'), c = k.slice(0, i), a = k.slice(i + 1), cp = tHost().cat[c] ||= {};
@@ -219,8 +217,8 @@ Object.assign(ACT, {
   tfac(t) { const h = tHost(); h.fac = toggle(h.fac || [], t); render(); },
   pdist(a) { tHost().dist = +a; render(); },
   pradius(a) { tHost().radius = +a; render(); },
-  resetfav() { if (!S.saved.size || !confirm(`즐겨찾기 ${S.saved.size}곳을 모두 지울까요? 되돌릴 수 없어요.`)) return; S.saved = new Set(); render(); flash('즐겨찾기를 초기화했어요.'); },
-  resethist() { if (!S.history.length || !confirm(`최근 본 장소 ${S.history.length}곳을 모두 지울까요? 되돌릴 수 없어요.`)) return; S.history = []; render(); flash('최근 본 장소를 초기화했어요.'); },
+  resetfav() { if (S.saved.size) ask(`즐겨찾기 ${S.saved.size}곳을 모두 지울까요?`, '지운 즐겨찾기는 되돌릴 수 없어요.', '모두 지우기', () => { S.saved = new Set(); render(); flash('즐겨찾기를 초기화했어요.'); }); },
+  resethist() { if (S.history.length) ask(`최근 본 장소 ${S.history.length}곳을 모두 지울까요?`, '지운 기록은 되돌릴 수 없어요.', '모두 지우기', () => { S.history = []; render(); flash('최근 본 장소를 초기화했어요.'); }); },
   svnext() {
     const v = S.survey;
     if (v.step === 1) { if (!S.pdraft.cats.length) return flash('찾는 곳을 하나 이상 골라 주세요.'); S.pdraft.cats.forEach(c => S.pdraft.cat[c] ||= {}); }

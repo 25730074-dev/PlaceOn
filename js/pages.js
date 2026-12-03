@@ -58,17 +58,18 @@ const BODY = {
         <div class="bt"><button type="button" class="b sm" data-a="hfclose">닫기</button><button type="button" class="b p sm" data-a="hfapply">적용</button></div></div></div></div>`,
 
   '05': () => {
-    const { mode } = S.search, query = esc(S.search.query), area = mode === 'area', res = searchStores();     // query 는 화면 표시용(esc 적용)
+    const { mode } = S.search, query = esc(S.search.query), area = mode === 'area', res = searchStores(), has = !!query || !!fcount(S.applied);     // query 는 화면 표시용(esc 적용)
     return `
     <form data-form="search"><div class="bt"><div style="flex:1"><input data-in="search.query" placeholder="키워드, 지명 또는 장소명" value="${query}"></div>
       <button type="button" class="txtbtn" data-a="clearq">지우기</button></div></form>
     <p class="err">${S.err ? '! ' + S.err : ''}</p>
     <div class="row">${chip('키워드', !area, 'mode:keyword')}${chip('지명·장소명', area, 'mode:area')}</div>
-    <div class="box"><p>${area ? '지명·장소명' : '키워드'} ‘${query}’ 검색 결과</p>
-      <p>${area ? `‘${query}’ 지역 기준으로 장소를 추천합니다.` : '업소명·카테고리·업태에서 조건에 맞는 장소를 추천합니다.'}</p></div>
+    ${!has ? empty('어떤 곳을 찾으세요?', '키워드나 지명을 입력하거나, 필터로 업종을 골라 보세요.', btn(`필터 · ${fcount(S.applied)}`, 'filter', 'sm')) : `
+    <div class="box"><p>${query ? `${area ? '지명·장소명' : '키워드'} ‘${query}’ 검색 결과` : '필터 조건 검색 결과'}</p>
+      <p>${query ? (area ? `‘${query}’ 지역 기준으로 장소를 추천합니다.` : '업소명·카테고리·업태에서 조건에 맞는 장소를 추천합니다.') : '검색어 없이 필터 조건에 맞는 장소를 추천합니다.'}</p></div>
     <div class="bt"><p class="h2">추천 결과 ${res.length}개</p>${btn(`필터 · ${fcount(S.applied)}`, 'filter', 'sm')}</div>
     ${res.length ? res.slice(0, pageOf(S.shown.search)).map(p => pcard(p)).join('') + moreBtn('search', res.length) :
-      empty('조건에 맞는 결과가 없어요', '조건을 줄이거나 검색어를 바꿔 보세요.')}`; },
+      empty('조건에 맞는 결과가 없어요', query && fcount(S.applied) ? '검색어와 필터가 함께 맞는 곳이 없어요. 검색어를 지우거나 필터를 줄여 보세요.' : '조건을 줄이거나 검색어를 바꿔 보세요.')}`}`; },
 
   '06': () => {
     const d = S.draft, q = esc(S.search.query), types = TYPES[d.category] || [];
@@ -77,8 +78,6 @@ const BODY = {
     <div class="box ${d.mode === 'keyword' ? 'sel' : ''}" data-a="fmode:keyword"><p>${d.mode === 'keyword' ? '(●)' : '( )'} 키워드 · ${q}</p><p>업소명·카테고리·업태 기준으로 추천</p></div>
     <div class="box ${d.mode === 'area' ? 'sel' : ''}" data-a="fmode:area"><p>${d.mode === 'area' ? '(●)' : '( )'} 지명·장소명 · ${S.area}</p><p>입력한 지역 또는 장소의 지역 기준으로 추천</p></div>
     <hr>
-    <p class="lbl">지역 (행정동)</p>
-    <div class="row">${[['전체', ''], ...TOP_AREAS.map(a => [a, a]), ['그 외', '__other']].map(([l, v]) => chip(l, d.area === v, 'farea:' + v)).join('')}</div>
     <p class="lbl">장소 카테고리</p>
     <div class="row">${CATS.map(c => chip(c, d.category === c, 'fcat:' + c)).join('')}</div>
     <p class="lbl">세부 업종 · 복수 선택</p>
@@ -117,7 +116,7 @@ const BODY = {
       : groups.map(([t, f]) => {
         const rows = items.filter(h => f(dayDiff(h.at)));
         return rows.length ? `<p class="lbl">${t}</p>` + rows.map(h => pcard(place(h.id), {
-          mode: 'recent', time: h === items[0] && dayDiff(h.at) === 0 ? '방금 확인' : fmtTime(h.at)
+          mode: 'recent', time: h === items[0] && dayDiff(h.at) === 0 ? '방금 확인' : dayDiff(h.at) > 1 ? `${fmtDay(h.at)} ${fmtTime(h.at)}` : fmtTime(h.at)
         })).join('') : '';
       }).join('');
     return `${userBlock('10')}<p class="h1">최근 본 장소</p><p class="sub">상세 정보를 확인한 순서대로 표시됩니다.</p>${body}`; }

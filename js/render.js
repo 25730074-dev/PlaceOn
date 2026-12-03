@@ -31,10 +31,7 @@ function flash(t) {
   $('#phone').append(m); setTimeout(() => m.remove(), 1600);
 }
 function nav(to) {
-  if (S.screen === '08' && to !== '08' && dirty()) {
-    if (!confirm('저장하지 않은 수정 내용이 있어요. 이동할까요?')) return;
-    S.pdraft = structuredClone(S.prefs);
-  }
+  closeAsk();
   if (S.screen === '17' && to !== '17') S.pdraft = structuredClone(S.prefs);   // 설문을 끝내지 않고 나가면 고르다 만 초안은 버림
   if (to === '17') { S.survey = { step: 1 }; S.pdraft = structuredClone(S.prefs); }
   if (to === '12') S.uinfo = newUinfo();

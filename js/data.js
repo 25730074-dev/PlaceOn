@@ -92,9 +92,9 @@ function recommend(n = NEAR_N) {           // 홈: 지도 화면 중심 기준 �
 }
 function searchStores() {                  // 검색: 키워드(업소명·카테고리·업태) / 지명·장소명(행정동·주소·업소명) + 적용 필터
   const q = S.search.query.trim(), f = S.applied;
-  if (!q) return [];
+  if (!q && !fcount(f)) return [];                                           // 검색어도 필터도 없으면 결과 없음 (필터만으로도 검색 가능)
   const res = STORES.filter(p => {
-    const hit = S.search.mode === 'keyword' ? [p.name, p.category, p.type].some(x => x.includes(q)) : [p.area, p.address, p.jibun, p.name].some(x => x.includes(q));
+    const hit = !q || (S.search.mode === 'keyword' ? [p.name, p.category, p.type].some(x => x.includes(q)) : [p.area, p.address, p.jibun, p.name].some(x => x.includes(q)));
     const ar = !f.area || (f.area === '__other' ? !TOP_AREAS.includes(p.area) : p.area === f.area);
     return hit && ar && (!f.category || p.category === f.category) && (!f.types.length || f.types.includes(p.type)) && (!f.floors.length || f.floors.some(x => p.floors.includes(x)));
   });
