@@ -149,3 +149,4 @@ button.axv i{font-style:normal;font-size:12px;margin-left:2px;color:var(--text-a
 .tcard .sw{flex:none;display:block}
 .tcard.edit{border:1px dashed var(--theme);box-shadow:none}
 .tcard.edit b{color:var(--theme)}
+.dlgbt{display:flex;justify-content:flex-end;gap:8px}
