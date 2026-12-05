@@ -1,3 +1,4 @@
+const objJosa = w => { const c = (w || '').charCodeAt(w.length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 ? '을' : '를'; };   // 받침 있으면 '을', 없으면 '를'
 /* js/settings.js — 설정 메뉴 · 취향 편집/설문 · 사용자 정보 · 테마 · 약관 · 이용 동의 · 회원 탈퇴 */
 const newUinfo = () => ({ nick: '', pw0: '', pw1: '', pw2: '', err: {}, ok: '' });
 const newDel = () => ({ pw: '', ok: false, err: '' });
@@ -79,7 +80,7 @@ function tasteTab() {                        // 취향 탭 첫 화면: 카테고
     ${pr.cats.length ? CATS.filter(c => pr.cats.includes(c)).map(c => `<button type="button" class="tcard" data-a="topen:${esc(c)}">
       <span><b>${esc(c)}</b><small>${esc(tasteSentence(c, catPref(pr, c)))}</small></span><i aria-hidden="true">›</i></button>`).join('')
       : empty('아직 정한 기준이 없어요', '아래에서 카테고리를 추가하거나 취향 설문을 해 보세요.', btn('취향 설문 하기', 'go:17', 'sm'))}
-    <button type="button" class="tcard edit" data-a="go:22"><span><b>카테고리 수정</b><small>${rest.length ? `${rest.slice(0, 3).join(' · ')}${rest.length > 3 ? ' 등' : ''}을 추가하거나, 관심 없는 카테고리를 빼요` : '관심 없는 카테고리를 빼요'}</small></span><i aria-hidden="true">›</i></button>
+    <button type="button" class="tcard edit" data-a="go:22"><span><b>카테고리 수정</b><small>${rest.length ? `${rest.slice(0, 3).join(' · ')}${rest.length > 3 ? ' 등을' : objJosa(rest[Math.min(2, rest.length - 1)])} 추가하거나, 관심 없는 카테고리를 빼요` : '관심 없는 카테고리를 빼요'}</small></span><i aria-hidden="true">›</i></button>
     <div class="menu gap"><button type="button" class="mi" data-a="go:21"><span><b>모든 카테고리 공통</b><small>꼭 필요한 시설 · 선호 거리 · 검색 반경</small></span><i aria-hidden="true">›</i></button>
       <button type="button" class="mi" data-a="go:17"><span><b>취향 설문 다시 하기</b><small>질문에 답하며 처음부터 정해요</small></span><i aria-hidden="true">›</i></button></div>`;
 }

@@ -88,7 +88,7 @@ function initHome() {
   const box = $('.homemap'), sheet = $('.sheet'), home = $('.home'), drag = $('.drag');
   const R = () => box.getBoundingClientRect();
   KMAP = null; OV.clear();
-  if (typeof kakao === 'undefined') $('#kmap').textContent = '카카오 지도 SDK를 불러오지 못했어요. 앱키·도메인 등록을 확인하세요.';
+  if (typeof kakao === 'undefined') $('#kmap').textContent = '지도를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요. 아래 목록은 그대로 볼 수 있어요.';
   else kakao.maps.load(() => {
     if (!onHome()) return;                  // SDK 로드 중에 다른 화면으로 이동했으면 중단
     const me = new kakao.maps.LatLng(...ME);
@@ -139,7 +139,7 @@ function geocodeOne(p, done) {              // 도로명 → 실패 시 지번�
 function initDetailMap() {
   const el = $('#dmap'), p = place(S.placeId);
   if (!el) return;
-  if (typeof kakao === 'undefined') { el.textContent = '지도를 불러오지 못했어요. 앱키·도메인 등록을 확인하세요.'; return; }
+  if (typeof kakao === 'undefined') { el.textContent = '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
   kakao.maps.load(() => {
     const show = pos => {
       if (!$('#dmap')) return;              // 그 사이 다른 화면으로 이동했으면 중단

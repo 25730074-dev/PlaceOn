@@ -78,8 +78,15 @@ const LOCAL = (() => {
    - 사용자 데이터는 profiles.data(jsonb) 한 칸에 저장, 변경 후 0.5초 모아서 전송 */
 function SUPABASE(url, anonKey) {
   url = url.trim().replace(/\/+(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '');   // 'API URL'(…/rest/v1/)을 넣어도 프로젝트 주소만 사용
+  const LIMIT = 10000;                        // 서버가 응답하지 않으면 10초 뒤 실패 처리 ('로그인 중…'·'불러오는 중…'에 멈추지 않게)
+  const timedFetch = (u, o = {}) => {
+    const t = AbortSignal.timeout ? AbortSignal.timeout(LIMIT) : null;
+    const signal = !t ? o.signal : !o.signal ? t : AbortSignal.any ? AbortSignal.any([o.signal, t]) : o.signal;
+    return fetch(u, { ...o, signal });
+  };
   const sb = window.supabase.createClient(url, anonKey.trim(), {
-    auth: { storage: window.sessionStorage, storageKey: 'placeon:sb-session', persistSession: true, autoRefreshToken: true }   // 탭을 닫으면 로그아웃 (LOCAL 과 같게)
+    auth: { storage: window.sessionStorage, storageKey: 'placeon:sb-session', persistSession: true, autoRefreshToken: true },   // 탭을 닫으면 로그아웃 (LOCAL 과 같게)
+    global: { fetch: timedFetch }
   });
   const newEmail = () => toHex(crypto.getRandomValues(new Uint8Array(16))) + '@users.placeon.app';
   let timer = 0, pending = null, lastSent = '', warned = false;
@@ -118,8 +125,12 @@ function SUPABASE(url, anonKey) {
     },
     async nickTaken(nick) { const { data, error } = await sb.rpc('nick_taken', { p_nick: nick }); if (error) throw error; return !!data; },
     async login(nick, pw) {
-      const { data: email } = await sb.rpc('login_email', { p_nick: nick });
-      return email && await signIn(email, pw) ? load() : null;
+      const { data: email, error } = await sb.rpc('login_email', { p_nick: nick });
+      if (error) throw error;                // 서버 연결 실패를 '비밀번호가 틀림'으로 안내하지 않도록
+      if (!email) return null;
+      const { error: e2 } = await sb.auth.signInWithPassword({ email, password: pw });
+      if (e2) { if (/invalid login|credentials/i.test(e2.message)) return null; throw e2; }
+      const acct = await load(); if (!acct) throw new Error('profile'); return acct;
     },
     async restore() { const { data: { session } } = await sb.auth.getSession(); return session ? load() : null; },
     async checkPw(pw) { const { data: { user } } = await sb.auth.getUser(); return !!user && signIn(user.email, pw); },
@@ -133,12 +144,19 @@ function SUPABASE(url, anonKey) {
     async remove() { clearTimeout(timer); pending = null; const { error } = await sb.rpc('delete_me'); if (error) throw error; await sb.auth.signOut(); },
     save(d) { pending = d; clearTimeout(timer); timer = setTimeout(push, 500); },
     flush: push,
-    async logout() { await push(); await sb.auth.signOut(); lastSent = ''; },
+    async logout() {                         // 서버에 닿지 않아도 이 기기에서는 반드시 로그아웃
+      try { await push(); await sb.auth.signOut(); } catch {}
+      finally { try { sessionStorage.removeItem('placeon:sb-session'); } catch {} lastSent = ''; }
+    },
     async seed() {}                          // 서버 모드에는 시연 계정을 자동으로 만들지 않음 (회원가입으로 직접 생성)
   };
 }
-const SB = D.supabase || {};
-const DB = window.supabase && SB.url && SB.anonKey ? SUPABASE(SB.url, SB.anonKey) : LOCAL;
+/* 서버를 쓰도록 설정했는데 서버 라이브러리를 못 받은 경우(인터넷 끊김 등): 앱은 그대로 쓰고(둘러보기·검색), 로그인·가입만 안내 */
+const OFFLINE = { ...LOCAL, remote: true,
+  async signup() { return { err: 'offline' }; }, async nickTaken() { throw new Error('offline'); },
+  async login() { throw new Error('offline'); }, async restore() { return null; }, async seed() {} };
+const SB = D.supabase || {}, SB_ON = !!(SB.url && SB.anonKey);
+const DB = SB_ON && window.supabase ? SUPABASE(SB.url, SB.anonKey) : SB_ON ? OFFLINE : LOCAL;
 addEventListener('pagehide', () => DB.flush());   // 탭을 닫기 직전 남은 변경 전송 시도
 
 /* ───────── 화면 상태(S) ↔ 계정 ───────── */
@@ -156,7 +174,7 @@ function persist() {                         // 화면 상태 → 저장소 (ren
 }
 async function signOut(save = true) {
   if (save) persist();
-  await DB.logout(); stopWatch();
+  await Promise.race([DB.logout().catch(() => {}), new Promise(ok => setTimeout(ok, 4000))]); stopWatch();   // 서버가 느려도 4초 안에 로그아웃
   Object.assign(S, { user: false, userKey: '', loginNick: '', createdAt: 0, saved: new Set(), history: [], prefs: emptyPrefs(), pdraft: emptyPrefs(),
     settings: defaultSettings(), nearCat: '', favCat: '', after: null, pending: null });   // 로그인 후 돌아갈 화면·저장 대기도 초기화
   applyTheme(0);

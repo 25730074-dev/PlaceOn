@@ -38,12 +38,14 @@ const FORM = {
     g.state = 'busy'; g.msg = ''; paintSignup();
     const timeout = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000));   // 서버가 응답하지 않아도 '만드는 중…'에 멈추지 않게
     let r; try { r = await Promise.race([DB.signup(g.nick, g.pw), timeout]); } catch (e) { r = e.message === 'timeout' ? { err: 'timeout' } : { err: 'server', msg: e.message }; }
+    if (r.err === 'server' && /fetch|network|timed? ?out|abort|load failed/i.test(r.msg || '')) r = { err: 'offline' };   // 연결 문제는 기술 메시지 대신 쉬운 안내로
     if (r.err) {
       g.state = 'fail';
       if (r.err === 'dup') g.chk = { nick: g.nick, status: 'dup' };               // 닉네임 칸 안내도 '이미 사용 중'으로
       g.msg = { dup: '이미 사용 중인 닉네임이에요. 다른 닉네임으로 시도해 주세요.',
         storage: '브라우저 저장소에 저장하지 못했어요. 시크릿 모드나 저장 공간을 확인해 주세요.',
         timeout: '서버가 20초 동안 응답하지 않았어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
+        offline: '서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.',
         db: `서버 DB 설정 때문에 계정을 만들지 못했어요. Supabase SQL Editor에서 supabase/setup.sql 을 다시 실행해 주세요.${r.msg ? ` (${r.msg})` : ''}`,
         confirm: '서버 설정에서 이메일 확인(Confirm email)을 꺼야 가입할 수 있어요. (supabase/README.md 참고)',
         provider: '서버 설정에서 Email 로그인 방식(Enable Email provider)을 켜야 가입할 수 있어요. (supabase/README.md 참고)' }[r.err]
@@ -71,7 +73,8 @@ document.addEventListener('change', e => { const f = e.target.closest && e.targe
   init(); applyTheme(0);
   $('#content').textContent = '불러오는 중…';
   let acct = null;
-  try { await DB.seed(); acct = await DB.restore(); } catch {}            // 서버에 연결하지 못해도 비로그인 상태로 시작
+  try { await DB.seed(); acct = await Promise.race([DB.restore(), new Promise(ok => setTimeout(() => ok(null), 12000))]); } catch {}   // 서버에 연결하지 못해도 비로그인 상태로 시작
   if (acct) { loginAs(acct); S.screen = '04'; }
   render(true);
+  if (DB === OFFLINE) flash('서버에 연결하지 못했어요. 둘러보기·검색은 그대로 쓸 수 있어요.');
 })();
