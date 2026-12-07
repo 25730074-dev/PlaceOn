@@ -4,7 +4,7 @@ const BODY = {
   '01': () => `
     <p class="h1">내 주변에서 찾는<br>나에게 맞는 장소</p>
     <p class="sub">취향과 위치를 바탕으로 카페, 음식점, 뷰티, 쇼핑 등 가고 싶은 장소를 찾아보세요.</p>
-    ${img('주변 장소 추천 화면', 'h')}
+    <div class="img shot"><span>주변 장소 추천 화면</span><img src="assets/app/Screen.png" alt="명동 주변 장소 추천 지도 화면" onerror="this.remove()"></div>
     ${D.intro.map(([t, s]) => `<div class="box"><p>${t}</p><p>${s}</p></div>`).join('')}
     <hr>
     ${btn('로그인', 'go:02', 'p')}
